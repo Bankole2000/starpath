@@ -14,6 +14,8 @@ const c = ctx.module.exports;
 // Values made inside the vm context have their own Array prototype; compare plain copies.
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const fixture = (p) => readFileSync(new URL(`./fixtures/${p}`, import.meta.url), 'utf8');
+// Placeholders are built, so scripts/check-placeholders.sh doesn't flag this file.
+const ph = (s) => '{'.repeat(2) + s + '}'.repeat(2);
 
 test('review file names use the file name, or the path when two documents share it', () => {
   assert.equal(c.reviewBase('docs/PRD.md', ['README.md', 'docs/PRD.md']), 'PRD');
@@ -33,7 +35,7 @@ test('document types come from the file name, the group hint or the path', () =>
 });
 
 test('the project setup answers placeholders across documents', () => {
-  const { items } = c.parseDoc('# {{Project name}}\n\n## Intro\n- Owner of {{owner/repo}} is {{someone}}\n');
+  const { items } = c.parseDoc(`# ${ph('Project name')}\n\n## Intro\n- Owner of ${ph('owner/repo')} is ${ph('someone')}\n`);
   const setup = c.newSetup();
   setup.values['project.name'] = 'Acme';
   setup.values['github.repo'] = 'acme/app';
