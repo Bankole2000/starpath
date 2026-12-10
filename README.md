@@ -1,6 +1,8 @@
-# {{Project name}}
+# Starpath
 
-{{One-line description of what this project does and for whom.}}
+Modular, self-hosted, agent-native geospatial infrastructure platform serving independent applications and AI agents.
+
+One regional deployment gives ride-hailing, delivery, logistics and other location-based applications shared maps, routing, geocoding, live tracking and geographical data management, through a REST API, an MCP server, a CLI and SDKs, while keeping each application's data isolated. The full specification is [starpath.md](starpath.md); what the product does is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Using this template (delete this section after setup)
 This repository was created from an idea-to-MVP starter kit for solo developers and teams of 2–5. It assumes a monorepo with one or more apps (e.g. web, API, mobile); a single-app project simply has one app. The kit does not provision GitHub configuration or deployment; the CI and Dependabot files are intentionally disabled (`.example`) until real commands are configured.
@@ -76,7 +78,7 @@ Documents drafted or changed by an agent are reviewed by a human with `tools/doc
 6. Repeat until the verdict is Approved. A verdict of Approved with changes counts as approval once the agent has applied every requested change as written; the agent then sets Status to Approved.
 
 ## Local development
-- Prerequisites: {{runtimes and versions, package manager(s), database, mobile and desktop SDKs/simulators, infrastructure CLI if any}}
+- Prerequisites: Docker Engine with Compose v2; Go (version pinned in each `go.mod`, ADR-003); [Task](https://taskfile.dev) for the repository-wide commands (ADR-001); golangci-lint; Node.js 20+ (repository scripts; pnpm for the console from M4). Exact versions are pinned when M1 starts and recorded in docs/TECHNICAL.md, Components.
 - Configure: for each app, copy `apps/<app>/.env.example` to `apps/<app>/.env` and supply local values. The root `.env.example` covers repository-wide tooling only.
 - Local services: `docker compose up -d` starts the databases and services in `docker-compose.yml` (from `docker-compose.yml.example` in M0). Put your own extra services in `docker-compose.override.yml` (gitignored; Compose loads it automatically). Defaults for ports, hosts and CORS are in `docs/TECHNICAL.md`, Local development.
 
@@ -95,37 +97,69 @@ This section is the single source of truth for project commands. Other documents
 - GitHub setup: `bash scripts/setup-github.sh --all --project <number> --dry-run` (without `--dry-run` it changes GitHub: owner only)
 
 ### All apps (repo root)
-- Install: {{command}}
-- Test: {{command}}
-- E2E: {{command or N/A}}
-- Lint: {{command}}
-- Typecheck: {{command or N/A}}
-- Build: {{command}}
+- Install: `go work sync` (and `pnpm install` once the console exists)
+- Test: `task test`
+- E2E: `task smoke` (starts the stack with the synthetic dataset and runs the smoke tests; needs Docker)
+- Lint: `task lint`
+- Typecheck: N/A (Go: covered by `task build`; console: `pnpm -r typecheck` from M4)
+- Build: `task build`
 
-### {{app 1, e.g. web}}
-- Run locally: {{command}}
-- Test: {{command}}
-- E2E: {{command or N/A}}
-- Lint: {{command}}
-- Typecheck: {{command or N/A}}
-- Build: {{command}}
+### cli
+- Run locally: `go run ./apps/cli/cmd/starpath --help`
+- Test: `cd apps/cli && go test ./...`
+- E2E: `task smoke`
+- Lint: `cd apps/cli && golangci-lint run`
+- Typecheck: N/A (compiled by Build)
+- Build: `cd apps/cli && go build -o ../../bin/ ./cmd/starpath`
 
-### {{app 2, e.g. api}}
-- Run locally: {{command}}
-- Test: {{command}}
-- Lint: {{command}}
-- Typecheck: {{command or N/A}}
-- Build: {{command}}
-- Migrations: {{command or N/A}}
+### pipeline
+- Run locally: `go run ./apps/pipeline/cmd/pipeline --help`
+- Test: `cd apps/pipeline && go test ./...` (integration tests need `STARPATH_TEST_DATABASE_URL`, from `docker compose up -d`)
+- Lint: `cd apps/pipeline && golangci-lint run`
+- Typecheck: N/A (compiled by Build)
+- Build: `cd apps/pipeline && go build ./... && docker build -t starpath-pipeline:dev .`
+- Migrations: `go run ./apps/pipeline/cmd/pipeline migrate up`
 
-### {{app 3, e.g. mobile}}
-- Run locally: {{command}}
-- Test: {{command}}
-- E2E: {{command or N/A}}
-- Lint: {{command}}
-- Build: {{command}}
+### gateway
+Created in M2.
+- Run locally: `go run ./apps/gateway/cmd/gateway`
+- Test: `cd apps/gateway && go test ./...`
+- Lint: `cd apps/gateway && golangci-lint run`
+- Typecheck: N/A (compiled by Build)
+- Build: `cd apps/gateway && go build ./... && docker build -t starpath-gateway:dev .`
+- Migrations: N/A (owned by `packages/core`, applied by `pipeline migrate`)
 
-Infrastructure (if `infra/` exists): plan {{command}} · validate/lint {{command}}. Applying is a release step; see `docs/DEPLOYMENT.md`.
+### mcp
+Created in M2.
+- Run locally: `go run ./apps/mcp/cmd/mcp --transport stdio`
+- Test: `cd apps/mcp && go test ./...`
+- Lint: `cd apps/mcp && golangci-lint run`
+- Typecheck: N/A (compiled by Build)
+- Build: `cd apps/mcp && go build ./... && docker build -t starpath-mcp:dev .`
+
+### tracking
+Created in M6.
+- Run locally: `go run ./apps/tracking/cmd/tracking`
+- Test: `cd apps/tracking && go test ./...`
+- Lint: `cd apps/tracking && golangci-lint run`
+- Typecheck: N/A (compiled by Build)
+- Build: `cd apps/tracking && go build ./... && docker build -t starpath-tracking:dev .`
+
+### console
+Created in M4 (map demo) and grown in M11.
+- Run locally: `pnpm --filter console dev`
+- Test: `pnpm --filter console test`
+- E2E: TBD when the console is planned
+- Lint: `pnpm --filter console lint`
+- Typecheck: `pnpm --filter console typecheck`
+- Build: `pnpm --filter console build`
+
+### packages (contracts, core)
+- Test: `cd packages/<name> && go test ./...`
+- Lint: `cd packages/<name> && golangci-lint run`
+- Generate: `task generate` (OpenAPI and JSON Schema types; writes its own output files), check: `task generate:check`
+
+Infrastructure (`infra/compose/`, ADR-002): plan N/A (no cloud infrastructure; `starpath up --dry-run` shows what would change on a host) · validate/lint `docker compose -f infra/compose/compose.yaml --env-file infra/compose/.env.example config --quiet`. Applying is a release step; see `docs/DEPLOYMENT.md`.
 
 ## Documentation
 - [Features](docs/FEATURES.md)
@@ -141,4 +175,4 @@ Infrastructure (if `infra/` exists): plan {{command}} · validate/lint {{command
 - [Document reviews](docs/reviews/)
 
 ## License
-{{License name, e.g. MIT, or "Proprietary — all rights reserved". Add a matching LICENSE file.}}
+MIT. See [LICENSE](LICENSE). Geographical data has its own licenses: OpenStreetMap data is © OpenStreetMap contributors under the ODbL, and maps built from it must show attribution (docs/PRD.md, BR-010).

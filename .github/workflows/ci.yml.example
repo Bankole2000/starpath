@@ -43,34 +43,52 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      web: ${{ steps.filter.outputs.web }}
-      api: ${{ steps.filter.outputs.api }}
-      mobile: ${{ steps.filter.outputs.mobile }}
+      cli: ${{ steps.filter.outputs.cli }}
+      pipeline: ${{ steps.filter.outputs.pipeline }}
+      gateway: ${{ steps.filter.outputs.gateway }}
+      mcp: ${{ steps.filter.outputs.mcp }}
+      tracking: ${{ steps.filter.outputs.tracking }}
+      console: ${{ steps.filter.outputs.console }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
         uses: dorny/paths-filter@v4
         with:
-          # Root files that affect every app: lockfiles, workspace and tool config.
+          # Root files that affect every app: workspace files, lockfiles and tool config.
+          # Go apps share packages/ through the go.work workspace (ADR-001).
           filters: |
             shared: &shared
+              - 'packages/**'
+              - 'go.work'
+              - 'go.work.sum'
+              - 'Taskfile.yml'
+              - '.golangci.yml'
+              - '.github/workflows/ci.yml'
+            web: &web
               - 'packages/**'
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
-              - 'package-lock.json'
-              - 'turbo.json'
               - '.github/workflows/ci.yml'
-            web:
+            cli:
               - *shared
-              - 'apps/web/**'
-            api:
+              - 'apps/cli/**'
+            pipeline:
               - *shared
-              - 'apps/api/**'
-            mobile:
+              - 'apps/pipeline/**'
+            gateway:
               - *shared
-              - 'apps/mobile/**'
+              - 'apps/gateway/**'
+            mcp:
+              - *shared
+              - 'apps/mcp/**'
+            tracking:
+              - *shared
+              - 'apps/tracking/**'
+            console:
+              - *web
+              - 'apps/console/**'
             infra:
               - 'infra/**'
 
@@ -87,70 +105,172 @@ jobs:
       - name: Check features (FEATURES.md references, PRD links, generated parts)
         run: node scripts/check-features.mjs
 
-  web:
+  # The CLI (Go). Cross-compiles for every OS on Linux; signed binaries are built in release.yml.
+  cli:
     needs: changes
-    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.cli == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/cli
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: apps/cli
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+
+  # The dataset pipeline (Go worker). Integration tests use the PostGIS service.
+  pipeline:
+    needs: changes
+    if: needs.changes.outputs.pipeline == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # PostGIS for integration tests, with trust authentication so no password sits in the
+    # repository (it only listens inside the runner). Image pinned in docs/TECHNICAL.md.
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
+    defaults:
+      run:
+        working-directory: apps/pipeline
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/pipeline/go.mod
+          cache-dependency-path: apps/pipeline/go.sum
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: apps/pipeline
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+
+  # The gateway (Go server/API). From M2.
+  gateway:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # PostGIS for integration tests, with trust authentication so no password sits in the
+    # repository (it only listens inside the runner). Image pinned in docs/TECHNICAL.md.
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
+    defaults:
+      run:
+        working-directory: apps/gateway
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/gateway/go.mod
+          cache-dependency-path: apps/gateway/go.sum
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: apps/gateway
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+
+  # The MCP server (Go server/API). From M2.
+  mcp:
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/mcp/go.mod
+          cache-dependency-path: apps/mcp/go.sum
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: apps/mcp
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+
+  # The tracking service (Go server/API). From M6.
+  tracking:
+    needs: changes
+    if: needs.changes.outputs.tracking == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # PostGIS for integration tests, with trust authentication so no password sits in the
+    # repository (it only listens inside the runner). Image pinned in docs/TECHNICAL.md.
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
+    defaults:
+      run:
+        working-directory: apps/tracking
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/tracking/go.mod
+          cache-dependency-path: apps/tracking/go.sum
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: apps/tracking
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+
+  # The console (TypeScript web client). From M4/M11.
+  console:
+    needs: changes
+    if: needs.changes.outputs.console == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      # Node.js example — adjust or replace:
-      # - uses: actions/setup-node@v7
-      #   with:
-      #     node-version-file: .nvmrc
-      #     cache: pnpm
-      # - run: pnpm install --frozen-lockfile
-      # - run: pnpm --filter web lint
-      # - run: pnpm --filter web typecheck
-      # - run: pnpm --filter web test
-      # - run: pnpm --filter web build
-      - name: Fail until configured
-        run: |
-          echo "Replace with the web app's install, lint, test and build commands."
-          exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter console lint
+      - run: pnpm --filter console typecheck
+      - run: pnpm --filter console test
+      - run: pnpm --filter console build
 
-  api:
-    needs: changes
-    if: needs.changes.outputs.api == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # A database for integration tests, with trust authentication so no password sits
-    # in the repository (it only listens inside the runner):
-    # services:
-    #   postgres:
-    #     image: postgres:17
-    #     env:
-    #       POSTGRES_HOST_AUTH_METHOD: trust
-    #     ports: ['127.0.0.1:5432:5432']
-    #     options: --health-cmd pg_isready --health-interval 5s --health-retries 10
-    steps:
-      - uses: actions/checkout@v7
-      # Python example — adjust or replace:
-      # - uses: actions/setup-python@v7
-      #   with:
-      #     python-version-file: apps/api/.python-version
-      #     cache: pip
-      # - run: pip install -r apps/api/requirements.txt
-      # - run: ruff check apps/api
-      # - run: pytest apps/api
-      - name: Fail until configured
-        run: |
-          echo "Replace with the API's install, lint, test and build commands."
-          exit 1
-
-  mobile:
-    needs: changes
-    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest   # Keep on Linux; signed iOS/macOS builds run in release.yml
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      # Lint, typecheck and unit tests only. Desktop apps follow the same pattern.
-      - name: Fail until configured
-        run: |
-          echo "Replace with the mobile app's install, lint and test commands."
-          exit 1
-
+  # The Docker Compose deployment bundle (ADR-002). No cloud credentials; nothing is applied.
   infra:
     needs: changes
     if: needs.changes.outputs.infra == 'true'
@@ -158,17 +278,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      # Format check, validate and lint the infrastructure code. A plan needs
-      # read-only cloud credentials: use short-lived OIDC credentials limited to
-      # reading state, never long-lived keys, and never run apply here.
-      - name: Fail until configured
-        run: |
-          echo "Replace with the infrastructure validate and plan commands."
-          exit 1
+      - name: Validate the Compose bundle
+        run: docker compose -f infra/compose/compose.yaml --env-file infra/compose/.env.example config --quiet
 
   ci-ok:
     if: always()
-    needs: [changes, repo, web, api, mobile, infra]
+    needs: [changes, repo, cli, pipeline, gateway, mcp, tracking, console, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
