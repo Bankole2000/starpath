@@ -3,7 +3,7 @@
 // docs/reviews/ in any browser (no folder picker, no rebuild).
 //
 //   node tools/review.mjs                 start it and open the browser
-//   node tools/review.mjs --port 4870     another port (default 4870, or DOC_REVIEW_PORT)
+//   node tools/review.mjs --port 4875     another port (default DEFAULT_PORT below, or DOC_REVIEW_PORT)
 //   node tools/review.mjs --no-open       don't open the browser
 //
 // It listens on 127.0.0.1 only. It serves the reviewer, a fresh document bundle on every page
@@ -26,6 +26,9 @@ const TYPES = {
 };
 const REVIEW_NAME = /^\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+\.md$/;
 const MAX_BODY = 2 << 20;
+// This project's own port, so several projects' reviewers run side by side (each also keeps its own
+// progress in the browser, which is stored per address). Pick a different one in each project.
+const DEFAULT_PORT = 4875;
 
 /** Whether a project path may be served: known file types, never secrets, git data or worktrees. */
 export function servable(rel) {
@@ -114,6 +117,6 @@ function start(port, tries = 10) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const i = process.argv.indexOf('--port');
-  const port = Number(i > 0 ? process.argv[i + 1] : process.env.DOC_REVIEW_PORT) || 4870;
+  const port = Number(i > 0 ? process.argv[i + 1] : process.env.DOC_REVIEW_PORT) || DEFAULT_PORT;
   start(port);
 }
