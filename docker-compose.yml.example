@@ -1,0 +1,30 @@
+# Local services for development and CI (docs/TECHNICAL.md, Local development). In M0,
+# rename to docker-compose.yml and keep the services the apps use.
+#
+# - Ports are published on 127.0.0.1 only, so nothing is reachable from the network.
+# - The database uses trust authentication: no password in the repository. For local use
+#   and CI only; real environments use the secret store (docs/DEPLOYMENT.md).
+# - No automatic restarts: local containers stop when you stop them.
+# - Your own extra services (caches, queues, other databases) go in docker-compose.override.yml,
+#   which is gitignored and loaded automatically by `docker compose`.
+#
+# Start: docker compose up -d     Stop: docker compose down     Reset data: docker compose down -v
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: app
+    ports:
+      - "127.0.0.1:15432:5432"   # an uncommon host port, so it doesn't clash with a local Postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

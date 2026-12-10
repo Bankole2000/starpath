@@ -1,0 +1,39 @@
+# The repository's own checks (agent workflow scripts, the doc reviewer, FEATURES.md links),
+# on every pull request from day one, before CI is set up in M0. Once
+# .github/workflows/ci.yml exists, its "repo" job runs the same checks (and the placeholder
+# check) and this workflow skips itself; delete it then if you like.
+name: repo-checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: repo checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hand over to ci.yml once it exists
+        id: ci
+        run: |
+          if [ -f .github/workflows/ci.yml ]; then
+            echo "ci.yml runs these checks (its repo job); skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      # ubuntu-latest ships Node, which these scripts need (no dependencies).
+      - name: Agent workflow and doc reviewer scripts
+        if: steps.ci.outputs.skip != 'true'
+        run: node --test scripts/test/*.test.mjs
+      - name: Check features (FEATURES.md references, PRD links, generated parts)
+        if: steps.ci.outputs.skip != 'true'
+        run: node scripts/check-features.mjs

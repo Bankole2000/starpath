@@ -1,0 +1,2680 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doc Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap">
+<style>
+/* ──────────────────────────────────────────────────────────────
+   A working environment, not a brochure: terminal chrome, mono labels,
+   file-tree navigation, faint scan lines. Amber accent.
+   Light = lab notebook.  Dark = amber phosphor on black.
+   ────────────────────────────────────────────────────────────── */
+:root{
+  /* surfaces */
+  --bg:#ffffff;--panel:#ffffff;--panel2:#f7f7f6;--line:#ececea;--line2:#dcdcd9;
+  /* ink */
+  --ink:#0e0d0d;--ink2:#3b3d42;--muted:#6b6e73;--faint:#a3a6ab;
+  /* brand */
+  --amber:#fab814;--amber2:#e4a712;--amber-deep:#8a6408;--orange:#fc6a05;--green:#3f7f3f;
+  --accent:var(--amber-deep);--accent-fill:var(--amber);--accent-ink:#0e0d0d;--accent-soft:#fef6e0;
+  --glow:transparent;
+  /* decisions: agree / challenge / change / added */
+  --d0:#3f7f3f;--d0-bg:#e7f2e2;--d1:#c8243f;--d1-bg:#fde8ec;--d2:#c25204;--d2-bg:#fff0e3;--d3:#7a4f8c;--d3-bg:#f4ecf6;
+  --mark:#ffeaa6;--code:#f7f7f6;
+  --grid:rgba(37,99,200,.13);--scan:rgba(30,64,150,.03);
+  --shadow:0 0 0 1px var(--line);
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0b0a09;--panel:#12110e;--panel2:#1b1914;--line:#2c2820;--line2:#463e2b;
+  --ink:#f5efe0;--ink2:#d4cbb6;--muted:#9a917c;--faint:#5f584a;
+  --accent:#fab814;--accent-fill:#fab814;--accent-ink:#0e0d0d;--accent-soft:#2b220c;
+  --glow:rgba(250,184,20,.35);
+  --d0:#6fbf6f;--d0-bg:#12230f;--d1:#ff5c78;--d1-bg:#2c0f15;--d2:#ff8a3d;--d2-bg:#2c1607;--d3:#c59ad6;--d3-bg:#221829;
+  --mark:#5a4308;--code:#17150f;
+  --grid:rgba(250,184,20,.035);--scan:rgba(0,0,0,.12);
+  --shadow:0 0 0 1px var(--line);
+  color-scheme:dark;
+}
+/* Colour palettes (the button beside light/dark): Amber (default), Fire, Pulse, Wave.
+   Each sets the accent in light mode, then in dark mode (higher specificity). */
+[data-palette="fire"]{--amber:#ff4d1a;--amber2:#ff8c00;--accent:#c2360a;--accent-fill:#ff4d1a;--accent-ink:#0e0d0d;--accent-soft:#ffece5}
+[data-palette="pulse"]{--amber:#9400ff;--amber2:#ff2d9b;--accent:#7a00d6;--accent-fill:#9400ff;--accent-ink:#ffffff;--accent-soft:#f3e6ff}
+[data-palette="wave"]{--amber:#00c9b1;--amber2:#00e5ff;--accent:#00806f;--accent-fill:#00c9b1;--accent-ink:#0e0d0d;--accent-soft:#e0f7f4}
+[data-theme="dark"][data-palette="fire"]{--accent:#ff6a3d;--accent-soft:#2c120a;--glow:rgba(255,77,26,.38);--grid:rgba(255,77,26,.035)}
+[data-theme="dark"][data-palette="pulse"]{--accent:#c77dff;--accent-soft:#1f0d33;--glow:rgba(148,0,255,.42);--grid:rgba(148,0,255,.05)}
+[data-theme="dark"][data-palette="wave"]{--accent:#2ee6cf;--accent-soft:#082a26;--glow:rgba(0,201,177,.36);--grid:rgba(0,201,177,.04)}
+.pal{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent-fill);box-shadow:0 0 6px var(--glow);flex:none}
+
+/* ── base ── */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--sans);overflow:hidden;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;-webkit-font-smoothing:antialiased}
+/* scan lines over everything, never in the way */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,var(--scan) 3px,transparent 4px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+code,pre{font-family:var(--mono)}
+::selection{background:var(--accent-fill);color:var(--accent-ink)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:var(--line2);border:3px solid transparent;background-clip:padding-box;border-radius:0}
+*::-webkit-scrollbar-track{background:transparent}
+
+/* ── top bar: a shell prompt ── */
+.topbar{height:52px;display:flex;align-items:center;gap:6px;padding:0 12px;min-width:0;overflow:hidden;background:var(--panel);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px}
+.brand{display:grid;place-items:center;width:34px;height:34px;flex:none;border:0;background:none;padding:0;border-radius:4px;cursor:pointer}
+.brand:hover{background:var(--accent-soft)}
+.brand .logo{width:20px;height:24px;flex:none;filter:drop-shadow(0 0 6px var(--glow))}
+.cursor{display:inline-block;width:.6em;height:1.1em;background:var(--accent-fill);vertical-align:-.18em;margin-left:2px;animation:blink 1.05s steps(1) infinite;box-shadow:0 0 8px var(--glow)}
+@keyframes blink{50%{opacity:0}}
+.spacer{flex:1}
+.src{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px;min-width:0;flex:0 1 auto;margin-right:4px}
+.ibtn{display:inline-grid;place-items:center;width:34px;height:34px;flex:none;padding:0;border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:3px;font-size:15px;text-decoration:none;transition:border-color .12s,background .12s,color .12s}
+.ibtn:hover{border-color:var(--accent);color:var(--accent)}
+.ibtn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
+.ibtn.primary:hover{background:var(--amber2);border-color:var(--amber2);color:var(--accent-ink);box-shadow:0 0 12px var(--glow)}
+.who{display:flex;align-items:center;gap:6px;height:34px;flex:0 1 160px;min-width:0;padding:0 8px;border:1px solid var(--line2);border-radius:3px;background:var(--panel);color:var(--muted);cursor:text}
+.who:focus-within{border-color:var(--accent-fill)}
+.who svg{flex:none}
+.who .inp{border:0;padding:0;background:transparent;width:100%;min-width:0;box-shadow:none!important}
+.src:not(:empty)::before{content:"● ";color:var(--d0)}
+.btn{font-family:var(--mono);font-size:12px;font-weight:500;border:1px solid var(--line2);background:var(--panel);border-radius:3px;padding:6px 11px;white-space:nowrap;transition:border-color .12s,background .12s,color .12s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent-fill);color:var(--accent-ink);border-color:var(--accent-fill);font-weight:700}
+.btn.primary:hover{background:var(--amber2);border-color:var(--amber2);color:var(--accent-ink);box-shadow:0 0 12px var(--glow)}
+.btn.primary::before{content:"$ ";opacity:.55}
+.btn.small{padding:3px 8px;font-size:11.5px;border-radius:2px}
+.btn.ghost{background:transparent;border-style:dashed}
+.btn:disabled{opacity:.45;cursor:default}
+
+.btn.vision{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.vision .ext{opacity:.7}
+.btn.vision:hover .ext{opacity:1}
+.inp{border:1px solid var(--line2);background:var(--panel);border-radius:3px;padding:6px 10px;min-width:0;font-family:var(--mono);font-size:12.5px}
+.inp::placeholder{color:var(--faint)}
+.inp:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink2);box-shadow:none}
+[data-theme="dark"] .inp:focus,[data-theme="dark"] textarea:focus,[data-theme="dark"] select:focus{border-color:var(--accent-fill);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* ── layout ── */
+.layout{display:grid;grid-template-columns:270px 1fr;height:calc(100% - 52px)}
+/* nav reads like a file system */
+.nav{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px 8px;font-family:var(--mono);font-size:12.5px}
+.nav-top{display:flex;flex-direction:column;gap:1px;margin-bottom:8px}
+.nav-link{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:2px;border:0;border-left:2px solid transparent;background:transparent;text-align:left;width:100%;color:var(--ink2)}
+.nav-link::before{content:"›";color:var(--faint)}
+.nav-link:hover{background:var(--panel2);color:var(--ink)}
+.nav-link.active{background:var(--accent-soft);border-left-color:var(--accent-fill);color:var(--ink);font-weight:600}
+.nav-link.active::before{color:var(--accent)}
+.nav-group{font-size:11px;font-weight:600;color:var(--faint);padding:14px 10px 4px;text-transform:lowercase}
+.nav-group::before{content:"▾ ~/";color:var(--muted)}
+.nav-doc{display:block;padding:6px 10px 6px 12px;border-radius:2px;border:0;border-left:2px solid transparent;background:transparent;text-align:left;width:100%;position:relative}
+.nav-doc::before{content:"├─";position:absolute;left:-2px;top:6px;color:var(--line2);font-size:12px}
+.nav-doc:hover{background:var(--panel2)}
+.nav-doc.active{background:var(--accent-soft);border-left-color:var(--accent-fill)}
+.nav-doc .t{display:flex;gap:7px;align-items:center;font-weight:600;font-size:12.5px;padding-left:14px}
+.nav-doc .p{font-size:10.5px;color:var(--muted);margin:2px 0 0 39px}
+.bar{height:3px;background:var(--panel2);overflow:hidden;margin:5px 0 0 39px}
+.bar i{display:block;height:100%;background:var(--accent-fill)}
+.main{overflow:hidden;display:flex;flex-direction:column;min-width:0}
+
+/* ── doc header ── */
+.dochead{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;font-family:var(--mono)}
+.dochead h1{font-size:13.5px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
+.dochead h1::before{content:"cat ";color:var(--accent);font-weight:500}
+.badge{font-family:var(--mono);font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:2px;border:1px solid var(--line2);background:transparent;color:var(--ink2);white-space:nowrap;text-transform:uppercase;letter-spacing:.4px}
+.tabs{display:flex;border:1px solid var(--line2);border-radius:3px;padding:0;overflow:hidden}
+.tab{font-family:var(--mono);font-size:12px;border:0;background:transparent;padding:5px 13px;border-radius:0;font-weight:600;color:var(--muted)}
+.tab+.tab{border-left:1px solid var(--line2)}
+.tab.on{background:var(--accent-fill);color:var(--accent-ink);box-shadow:none}
+.prog{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+
+/* ── home: the REPL ── */
+.scroll{overflow:auto;flex:1}
+.home{padding:26px 28px;max-width:1240px}
+.home h2{font-family:var(--mono);margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:-.4px;display:inline-block;white-space:nowrap;
+  animation:typing 1.4s steps(38,end) both}
+.home h2::before{content:"> ";color:var(--accent)}
+.home h2::after{content:"";display:inline-block;width:.55em;height:1em;background:var(--accent-fill);vertical-align:-.12em;margin-left:4px;animation:blink 1.05s steps(1) infinite;box-shadow:0 0 10px var(--glow)}
+@keyframes typing{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.lead{color:var(--muted);margin:2px 0 18px;max-width:900px}
+.lead::before{content:"// ";font-family:var(--mono);color:var(--faint)}
+.tldr{border:1px solid var(--line);border-radius:3px;background:var(--panel);margin:14px 0 18px;position:relative}
+.tldr::before{content:"";position:absolute;left:-1px;top:-1px;width:16px;height:16px;border-left:2px solid var(--accent-fill);border-top:2px solid var(--accent-fill)}
+.tldr>summary{display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;list-style:none;user-select:none}
+.tldr>summary::-webkit-details-marker{display:none}
+.tldr>summary:hover{background:var(--panel2)}
+.tldr>summary:focus-visible{outline:2px solid var(--accent-fill);outline-offset:-2px}
+.tldr-caret{font-family:var(--mono);color:var(--accent);transition:transform .15s;display:inline-block;width:10px}
+.tldr[open] .tldr-caret{transform:rotate(90deg)}
+.tldr-tag{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--accent-fill);color:var(--accent-ink);padding:2px 7px;border-radius:2px;flex:none}
+.tldr-one{flex:1;font-size:13.5px;color:var(--ink);font-weight:500}
+.tldr-kicker{font-weight:700;color:var(--accent)}
+.tldr-more{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.tldr-more::after{content:" ▾"}
+.tldr[open] .tldr-more{font-size:0}
+.tldr[open] .tldr-more::before{content:"Hide details ▴";font-size:11px}
+.tldr[open] .tldr-more::after{content:""}
+.tldr-body{border-top:1px solid var(--line)}
+.tldr-lede{margin:0;padding:12px 16px;font-size:13.5px;line-height:1.55;color:var(--ink2);border-bottom:1px solid var(--line)}
+.tldr-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr}
+.tldr-col{padding:12px 16px 14px;border-right:1px solid var(--line)}
+.tldr-col:last-child{border-right:0}
+.tldr-h{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.tldr-col.benefits .tldr-h::before{content:"[↑] ";color:var(--d0)}
+.tldr-col.features .tldr-h::before{content:"[+] ";color:var(--accent)}
+.tldr-col.approach .tldr-h::before{content:"[>] ";color:var(--d2)}
+.tldr-col.benefits{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.tldr-col.benefits li{color:var(--ink)}
+.tldr ul{margin:0;padding-left:16px;font-size:12.8px;line-height:1.5;color:var(--ink2)}
+.tldr li{margin:6px 0;text-wrap:pretty}
+.tldr li::marker{content:"– ";color:var(--faint)}
+.tldr b{color:var(--ink);font-weight:650}
+.tldr code{font-family:var(--mono);font-size:11.5px;background:var(--code);padding:0 4px;border-radius:2px}
+.tldr-src{font-family:var(--mono);font-size:10.5px;color:var(--faint);padding:8px 16px;border-top:1px solid var(--line)}
+@media (max-width:1100px){.tldr-grid{grid-template-columns:1fr}.tldr-col{border-right:0;border-bottom:1px solid var(--line)}.tldr-col:last-child{border-bottom:0}}
+@media (max-width:760px){.tldr>summary{flex-wrap:wrap;row-gap:8px}.tldr-one{order:3;flex:1 1 100%}.tldr-more{margin-left:auto}}
+.howto{margin:0 0 22px}
+.howto-body{padding:10px 16px 12px;font-size:13px;color:var(--ink2)}
+.howto b{font-family:var(--mono);font-weight:600;color:var(--ink)}
+.howto ol{margin:0;padding-left:22px}
+.howto li{margin:5px 0}
+.howto li::marker{content:counter(list-item) ". ";font-family:var(--mono);color:var(--accent)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.acts .btn.block{width:100%;padding:9px 12px;font-size:13px;text-align:center;justify-content:center}
+.acts .btn.block:only-child{grid-column:1/-1}
+.more{margin-top:8px;font-size:12px}
+.more>summary{cursor:pointer;color:var(--muted);font-family:var(--mono);list-style:none;display:inline-flex;align-items:center;gap:6px;user-select:none}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:"▸";color:var(--accent);display:inline-block;transition:transform .15s}
+.more[open]>summary::before{transform:rotate(90deg)}
+.more>summary:hover{color:var(--ink)}
+.more-body{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line2);border-radius:3px}
+.opt{display:flex;align-items:center;gap:8px}
+.opt .btn{flex:none}
+.opt span{color:var(--muted);font-size:11.5px}
+.howto li::marker{font-family:var(--mono);color:var(--accent)}
+.group-title{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--muted);margin:22px 0 10px;display:flex;align-items:center;gap:10px}
+.group-title::before{content:"ls ./";color:var(--accent)}
+.group-title::after{content:"";flex:1;border-top:1px dashed var(--line2)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px}
+/* each card is a project file */
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .15s,box-shadow .15s}
+.card::before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-left:2px solid var(--accent-fill);border-top:2px solid var(--accent-fill)}
+.card:hover{border-color:var(--line2);box-shadow:0 0 0 1px var(--line2),0 6px 24px -12px var(--glow)}
+.card .top{display:flex;gap:10px;align-items:flex-start}
+.card .ic{font-size:20px;line-height:1}
+.card .nm{font-family:var(--mono);font-weight:600;font-size:13px;word-break:break-all}
+.card .ty{font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:lowercase}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:2px;border:1px solid var(--line);background:var(--panel2);color:var(--ink2);white-space:nowrap}
+.chip.warn{background:var(--d2-bg);color:var(--d2);border-color:transparent}
+.chip.bad{background:var(--d1-bg);color:var(--d1);border-color:transparent}
+.chip.ok{background:var(--d0-bg);color:var(--d0);border-color:transparent}
+.chip.add{background:var(--d3-bg);color:var(--d3);border-color:transparent}
+.card .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card .row label{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.card select{font-family:var(--mono);font-size:12px;padding:3px 6px;border-radius:2px;border:1px solid var(--line2);background:var(--panel)}
+.bigbar{height:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;flex:1}
+.bigbar i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--accent-fill) 0 6px,transparent 6px 8px)}
+
+/* ── read view ── */
+.read{display:grid;grid-template-columns:1fr 240px;flex:1;min-height:0}
+.read-main{overflow:auto;position:relative}
+.toc{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:12px 10px;font-family:var(--mono);font-size:11.5px}
+.toc a{display:block;padding:3px 6px;border-left:2px solid transparent;color:var(--ink2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc a:hover{background:var(--panel2);border-left-color:var(--accent-fill);color:var(--ink)}
+.toc a.h3{padding-left:18px;color:var(--muted)}
+.toc a.h3::before{content:"└ ";color:var(--faint)}
+.toc .tt{font-weight:600;color:var(--faint);font-size:11px;margin:0 6px 8px}
+.toc .tt::before{content:"# "}
+.md{max-width:980px;margin:0 auto;padding:28px 36px 120px;background:var(--panel);border-left:1px solid var(--line);border-right:1px solid var(--line);min-height:100%}
+.md h1,.md h2,.md h3,.md h4{font-family:var(--mono);letter-spacing:-.3px;line-height:1.3}
+.md h1{font-size:24px;margin:.2em 0 .6em;font-weight:700}
+.md h2{font-size:18px;margin:1.8em 0 .55em;padding-top:.8em;border-top:1px dashed var(--line2);font-weight:600}
+.md h2::before{content:"## ";color:var(--accent);font-weight:500}
+.md h3{font-size:15px;margin:1.4em 0 .4em;font-weight:600}
+.md h3::before{content:"### ";color:var(--faint);font-weight:500}
+.md h4{font-size:13.5px;margin:1.1em 0 .3em;font-weight:600;color:var(--ink2)}
+.md p{margin:.6em 0}
+.md ul,.md ol{margin:.4em 0;padding-left:1.5em}
+.md li{margin:.18em 0}
+.md ul>li::marker{content:"– ";color:var(--accent)}
+.md ol>li::marker{font-family:var(--mono);color:var(--accent)}
+.md strong{font-weight:650}
+.md blockquote{margin:.9em 0;padding:.5em 1em;border-left:2px solid var(--accent-fill);background:var(--panel2);border-radius:0;color:var(--ink2)}
+.md code{background:var(--code);border:1px solid var(--line);padding:0 4px;border-radius:2px;font-size:12px}
+.md pre{position:relative;background:var(--code);border:1px solid var(--line);padding:14px 14px 12px;border-radius:3px;overflow:auto;font-size:12px;line-height:1.5}
+.md pre::before{content:"";position:absolute;top:8px;right:10px;width:30px;height:7px;background:radial-gradient(circle at 3.5px 3.5px,var(--line2) 3px,transparent 3.5px) 0 0/11px 7px repeat-x;opacity:.9}
+.md pre code{background:none;border:0;padding:0}
+.md hr{border:0;border-top:1px dashed var(--line2);margin:1.6em 0}
+.table-wrap{overflow:auto;margin:.9em 0;border:1px solid var(--line);border-radius:3px}
+.md table{border-collapse:collapse;width:100%;font-size:12.5px}
+.md th,.md td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+.md th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.4px;background:var(--panel2);font-weight:600;color:var(--ink2);position:sticky;top:0}
+.md tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
+.md tr:last-child td{border-bottom:0}
+mark.ph{font-family:var(--mono);font-size:.92em;background:var(--d2-bg);color:var(--d2);border-radius:2px;padding:0 3px}
+mark.ph.ok{background:var(--d0-bg);color:var(--d0)}
+mark.tbd{font-family:var(--mono);font-size:.9em;background:var(--d1-bg);color:var(--d1);border-radius:2px;padding:0 4px;font-weight:700}
+mark.hit{background:var(--mark);color:inherit}
+.mermaid-wrap{margin:1em 0;padding:12px;border:1px solid var(--line);border-radius:3px;background:var(--bg);overflow:auto;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px}
+.mermaid-wrap pre.mermaid{background:none;border:0;margin:0;text-align:center}
+.mermaid-wrap pre.mermaid::before{display:none}
+.mermaid-wrap pre.mermaid.failed{text-align:left;white-space:pre}
+.block{position:relative;border-radius:2px}
+.block.dec-d0{box-shadow:-4px 0 0 var(--d0)}
+.block.dec-d1{box-shadow:-4px 0 0 var(--d1)}
+.block.dec-d2{box-shadow:-4px 0 0 var(--d2)}
+tr.block.dec-d0 td:first-child{box-shadow:inset 4px 0 0 var(--d0)}
+tr.block.dec-d1 td:first-child{box-shadow:inset 4px 0 0 var(--d1)}
+tr.block.dec-d2 td:first-child{box-shadow:inset 4px 0 0 var(--d2)}
+.block.search-hit{background:var(--mark)}
+.block.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:var(--accent-soft);box-shadow:-4px 0 0 var(--accent-fill)}100%{background:transparent}}
+.hover-btn{position:absolute;z-index:5;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:2px;border:1px solid var(--accent-fill);background:var(--accent-fill);color:var(--accent-ink);font-weight:700;box-shadow:0 0 10px var(--glow)}
+.searchbox{display:flex;gap:6px;align-items:center}
+.searchbox .inp{width:230px}
+
+/* ── review view ── */
+.review{display:grid;grid-template-columns:320px 1fr;flex:1;min-height:0}
+.items{overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:6px 6px 30px;font-family:var(--mono)}
+.sec{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.2px;padding:12px 8px 4px}
+.sec span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec span::before{content:"## ";color:var(--accent)}
+.sec button{font-family:var(--mono);font-size:10px;border:1px solid var(--line2);background:transparent;border-radius:2px;padding:1px 6px;color:var(--muted)}
+.sec button:hover{border-color:var(--accent);color:var(--accent)}
+.it{display:flex;gap:7px;align-items:flex-start;padding:5px 8px;border-radius:2px;border-left:2px solid transparent;font-family:var(--sans);font-size:12.5px;cursor:pointer;color:var(--ink2)}
+.it:hover{background:var(--panel2)}
+.it.on{background:var(--accent-soft);border-left-color:var(--accent-fill);color:var(--ink)}
+.it .dot{width:8px;height:8px;border-radius:0;border:1.5px solid var(--faint);flex:none;margin-top:6px}
+.it.d0 .dot{background:var(--d0);border-color:var(--d0)}
+.it.d1 .dot{background:var(--d1);border-color:var(--d1)}
+.it.d2 .dot{background:var(--d2);border-color:var(--d2)}
+.it .id{font-family:var(--mono);font-size:10.5px;color:var(--accent);margin-right:4px}
+.it .lbl{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.it .ph{font-family:var(--mono);font-size:10px;color:var(--d2)}
+.stage{overflow:auto;padding:24px 28px 60px}
+.itemcard{position:relative;max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.itemcard::before{content:"";position:absolute;left:-1px;top:-1px;width:16px;height:16px;border-left:2px solid var(--accent-fill);border-top:2px solid var(--accent-fill)}
+.itemcard::after{content:"";position:absolute;right:-1px;bottom:-1px;width:16px;height:16px;border-right:2px solid var(--accent-fill);border-bottom:2px solid var(--accent-fill)}
+.ic-head{padding:16px 18px 10px;display:flex;gap:12px;align-items:flex-start}
+.ic-badge{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--accent-fill);color:var(--accent-ink);padding:3px 8px;border-radius:2px;white-space:nowrap}
+.ic-sec{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.ic-sec:not(:empty)::before{content:"§ ";color:var(--accent)}
+.ic-title{font-weight:650;font-size:16px;margin-top:3px;letter-spacing:-.2px}
+.ic-body{padding:4px 18px 6px}
+.ic-body.md{padding:4px 18px 6px;max-width:none;background:none;border:0;min-height:0}
+.kv{display:grid;grid-template-columns:minmax(110px,180px) 1fr;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin:6px 0 10px}
+.kv>div{padding:7px 10px;border-bottom:1px solid var(--line)}
+.kv .k{font-family:var(--mono);background:var(--panel2);font-weight:600;font-size:11px;color:var(--ink2)}
+.kv>div:nth-last-child(-n+2){border-bottom:0}
+.ic-meta{padding:2px 18px 12px}
+.fill{margin:0 18px 12px;padding:10px 12px;border:1px dashed var(--d2);border-radius:3px;background:var(--d2-bg)}
+.fill .fr{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px;align-items:center;margin:5px 0}
+.fill label{font-family:var(--mono);font-size:11.5px}
+.decide{display:flex;gap:8px;padding:12px 18px;border-top:1px dashed var(--line2);flex-wrap:wrap}
+.dbtn{font-family:var(--mono);font-size:12.5px;border:1px solid var(--line2);background:var(--panel);border-radius:3px;padding:8px 14px;font-weight:600;transition:all .12s}
+.dbtn.d0:hover,.dbtn.d0.sel{border-color:var(--d0);color:var(--d0);background:var(--d0-bg)}
+.dbtn.d1:hover,.dbtn.d1.sel{border-color:var(--d1);color:var(--d1);background:var(--d1-bg)}
+.dbtn.d2:hover,.dbtn.d2.sel{border-color:var(--d2);color:var(--d2);background:var(--d2-bg)}
+.dbtn.sel{box-shadow:inset 0 0 0 1px currentColor}
+.notes{padding:0 18px 14px}
+.notes label{display:block;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--muted);margin:8px 0 4px}
+.notes label::before{content:"// "}
+textarea.inp{width:100%;resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:1.5}
+.navrow{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);background:var(--panel2);border-radius:0 0 3px 3px}
+.navrow .ctr{flex:1;text-align:center;color:var(--muted);font-family:var(--mono);font-size:11.5px}
+.kbd{font-family:var(--mono);font-size:10.5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:2px;padding:0 5px;background:var(--panel);color:var(--ink)}
+.hint{max-width:900px;margin:12px auto 0;color:var(--faint);font-family:var(--mono);font-size:11px;text-align:center}
+.empty{padding:40px;color:var(--muted);text-align:center;font-family:var(--mono);font-size:12.5px}
+.empty::before{content:"∅  ";color:var(--accent)}
+
+/* ── export ── */
+.export{padding:24px 28px;max-width:1100px}
+.out{border:1px solid var(--line);border-radius:3px;background:var(--panel);margin:12px 0;overflow:hidden}
+.out-h{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.out-h .nm{font-family:var(--mono);font-size:12px;font-weight:600;flex:1;word-break:break-all}
+.out-h .nm::before{content:"▸ ";color:var(--accent)}
+.out pre{margin:0;padding:12px 14px;max-height:340px;overflow:auto;font-size:12px;background:var(--code);white-space:pre-wrap;word-break:break-word}
+.md p.meta{color:var(--muted);font-family:var(--mono);font-size:12px}
+.status{font-family:var(--mono);font-size:11.5px;color:var(--d0)}
+.status::before{content:"✓ "}
+
+/* ── modal + toast ── */
+.overlay{position:fixed;inset:0;background:rgba(14,13,13,.5);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal{position:relative;background:var(--panel);border:1px solid var(--line2);border-radius:3px;width:min(640px,94vw);max-height:90vh;overflow:auto;box-shadow:0 20px 60px -20px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.modal h3{margin:0;padding:12px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:13.5px;font-weight:600;background:var(--panel2)}
+.modal .body{padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.modal label{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--muted)}
+.added{border-top:1px solid var(--line);padding:10px 18px}
+.added .a{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.added .a div{flex:1}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-family:var(--mono);font-size:12px;padding:8px 14px;border-radius:2px;border-left:3px solid var(--amber);z-index:60;box-shadow:0 8px 30px -10px rgba(0,0,0,.5)}
+.toast::before{content:"> ";color:var(--amber)}
+
+/* header: full labels on laptop/desktop, icons only on small screens */
+.brand.wl{width:auto;display:inline-flex;align-items:center;gap:9px;padding:0 6px;color:var(--ink);font-family:var(--mono);font-size:12.5px;font-weight:600;white-space:nowrap}
+.brand-text{display:inline-flex;align-items:center}
+.brand-text .path{color:var(--muted);font-weight:500}
+.brand-text .path b{color:var(--ink);font-weight:600}
+.brand-text .prompt{color:var(--accent);margin-left:6px}
+.brand-text small{font-weight:500;color:var(--faint);margin-left:10px;font-size:11.5px}
+.ibtn.wl{width:auto;display:inline-flex;align-items:center;gap:7px;padding:0 11px;font-family:var(--mono);font-size:12px;font-weight:500;white-space:nowrap}
+.ibtn.wl.primary{font-weight:700}
+@media (max-width:1180px){.brand-text small{display:none}}
+@media (max-width:760px){.brand.wl{width:34px;padding:0;justify-content:center}.brand-text,.ibtn .bl{display:none}.ibtn.wl{width:34px;padding:0;justify-content:center}}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.nav{display:none}.read{grid-template-columns:1fr}.toc{display:none}.review{grid-template-columns:1fr}.items{display:none}.md{border:0}.src{display:none}}
+@media (max-width:560px){.home h2{white-space:normal;animation:none;width:auto!important;max-width:100%;font-size:18px}.topbar{padding:0 8px;gap:5px}.who{flex-basis:120px}.ibtn{width:32px;height:32px}}
+@media (prefers-reduced-motion:reduce){.cursor,.home h2,.home h2::after{animation:none}.block.flash{animation:none}}
+@media print{body::after{display:none}body{background:none}}
+/* light mode: plain white, no texture */
+:root:not([data-theme="dark"]) .out-h,:root:not([data-theme="dark"]) .modal h3,:root:not([data-theme="dark"]) .navrow{background:var(--panel)}
+:root:not([data-theme="dark"]) .md{border-color:transparent}
+:root:not([data-theme="dark"]) .chip:not(.warn):not(.bad):not(.ok):not(.add){background:var(--panel)}
+
+/* ── additions for the project doc reviewer ── */
+.nl-meta{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:500}
+.vh{font-family:var(--mono);margin:0 0 6px;font-size:20px;font-weight:600;letter-spacing:-.3px}
+.vh::before{content:"> ";color:var(--accent)}
+.status:empty{display:none}
+.status.err{color:var(--d1)}
+.status.err::before{content:"✕ "}
+/* project setup */
+.setup{padding:24px 28px;max-width:960px}
+.ssec{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px 16px 16px;margin:12px 0}
+.ssec::before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-left:2px solid var(--accent-fill);border-top:2px solid var(--accent-fill)}
+.ssec h3{font-family:var(--mono);font-size:13px;font-weight:600;margin:0 0 2px}
+.ssec h3::before{content:"## ";color:var(--accent);font-weight:500}
+.shint{font-size:12px;color:var(--muted);margin:0 0 12px}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.sfield.full{grid-column:1/-1}
+.sfield label,.lrow>label,.fb-field>label,.fb-new>label,.gadd>label{display:block;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--muted);margin:0 0 3px}
+.sfield .inp,.lrow .inp{width:100%}
+.req{color:var(--d1)}
+.ferr{font-family:var(--mono);font-size:11px;color:var(--d1);margin-top:3px}
+.ferr:empty,.fsrc:empty{display:none}
+.fsrc{font-family:var(--mono);font-size:11px;color:var(--d0);margin-top:3px}
+.inp.invalid{border-color:var(--d1)}
+.lrow{display:grid;grid-template-columns:1fr 1.7fr 1fr 34px;gap:8px;align-items:start;margin-bottom:8px}
+.lrow.two{grid-template-columns:1fr 1fr 34px}
+.kchips{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.kchip{position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:2px;padding:3px 8px;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer;user-select:none}
+.kchip input{position:absolute;opacity:0;width:0;height:0}
+.kchip.on{border-color:var(--accent-fill);color:var(--ink);background:var(--accent-soft)}
+.kchip:focus-within{outline:2px solid var(--accent-fill);outline-offset:1px}
+/* add item modal and feature builder */
+.modal.wide{width:min(760px,94vw)}
+.modal .inp{width:100%}
+.gadd,.fbuild{display:flex;flex-direction:column;gap:8px}
+.gadd[hidden],.fbuild[hidden]{display:none}
+.mode{display:flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.mode button{flex:1;border:0;background:transparent;padding:6px 10px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted)}
+.mode button+button{border-left:1px solid var(--line2)}
+.mode button.on{background:var(--accent-fill);color:var(--accent-ink)}
+.catrow{display:flex;gap:6px;align-items:flex-start}
+.catrow select{flex:1}
+.fb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fb-new{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:10px;border:1px dashed var(--line2);border-radius:3px}
+.fb-actions{display:flex;gap:6px;justify-content:flex-end}
+.fb-preview{font-size:13px;line-height:1.5;padding:8px 10px;border-left:2px solid var(--accent-fill);background:var(--accent-soft)}
+.fb-preview .fid{font-family:var(--mono);font-weight:700;color:var(--accent);margin-right:6px}
+.fb-error{color:var(--d1);font-size:12px}
+.fb-error:empty{display:none}
+.fb-hint{color:var(--faint);font-size:11px;margin-top:3px}
+select.inp[multiple]{min-height:110px;padding:4px}
+@media (max-width:760px){.sgrid,.fb-grid{grid-template-columns:1fr}.lrow{grid-template-columns:1fr 1fr 34px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="brand wl" id="brand-btn" title="Overview" aria-label="Overview"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="var(--accent-fill)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/></svg><span class="brand-text"><span class="path">~/<b id="brand-name">project</b></span><span class="prompt">$</span><span class="cursor" aria-hidden="true"></span><small>doc-reviewer</small></span></button>
+  <div class="spacer"></div>
+  <span class="src" id="src-info"></span>
+  <button class="ibtn wl" id="reload-btn" title="Reload the documents" aria-label="Reload the documents"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="bl">reload</span></button>
+  <label class="who" title="Your name: recorded in exported reviews (remembered in this browser)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input class="inp" id="reviewer" placeholder="your-name" aria-label="Your name"></label>
+  <button class="ibtn primary wl" id="export-btn" title="Export reviews" aria-label="Export reviews"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="bl">export reviews</span></button>
+  <button class="ibtn wl" id="palette-btn" title="Switch colour palette" aria-label="Switch colour palette"><span class="pal" aria-hidden="true"></span><span class="bl" id="palette-name">amber</span></button>
+  <button class="ibtn" id="fs-btn" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+  <button class="ibtn" id="theme-btn" title="Light / dark" aria-label="Switch theme">◐</button>
+</header>
+<div class="layout">
+  <nav class="nav" id="nav"></nav>
+  <main class="main" id="main"></main>
+</div>
+
+<script src="docs-bundle.js"></script>
+<script id="core">
+// ════════════════════════════════════════════════════════════════════
+// CORE: pure functions (no DOM): parsing, project setup, review files, feature
+// rows and markdown rendering. Loadable in Node for tests (module.exports below).
+// ════════════════════════════════════════════════════════════════════
+const DOC_TYPES = {
+  prd:{label:'Product Requirements',icon:'📋',color:'#2563eb',colorBg:'#eff6ff',
+    decisions:[{key:'d0',name:'Accept',label:'✓ Accept',cls:'btn-d0'},{key:'d1',name:'Reject',label:'✕ Reject',cls:'btn-d1',expandNote:'Reason for rejection'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Revised requirement',expandExtra:'Additional notes'}],
+    addLabel:'New requirement'},
+  design:{label:'Design',icon:'🎨',color:'#7c3aed',colorBg:'#f5f3ff',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Flag issue',label:'⚠ Flag Issue',cls:'btn-d1',expandNote:'Issue description'},{key:'d2',name:'Suggest change',label:'✎ Suggest Change',cls:'btn-d2',expandNote:'Suggested change'}],
+    addLabel:'New screen / flow'},
+  technical:{label:'Technical',icon:'⚙️',color:'#0891b2',colorBg:'#ecfeff',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Flag risk',label:'⚠ Flag Risk',cls:'btn-d1',expandNote:'Risk description'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Suggested change'}],
+    addLabel:'New module / ADR / endpoint'},
+  roadmap:{label:'Roadmap',icon:'🗺️',color:'#16a34a',colorBg:'#f0fdf4',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Defer',label:'↓ Defer',cls:'btn-d1',expandNote:'Reason for deferral'},{key:'d2',name:'Rescope',label:'↔ Rescope',cls:'btn-d2',expandNote:'Rescoped description',expandExtra:'New milestone / priority'}],
+    addLabel:'New task'},
+  deployment:{label:'Deployment',icon:'🚀',color:'#dc2626',colorBg:'#fef2f2',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Flag concern',label:'⚠ Flag Concern',cls:'btn-d1',expandNote:'Concern / blocker'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Suggested change'}],
+    addLabel:'New checklist item'},
+  testing:{label:'Testing',icon:'🧪',color:'#d97706',colorBg:'#fffbeb',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Flag gap',label:'⚠ Flag Gap',cls:'btn-d1',expandNote:'Gap / missing coverage'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Revised test case'}],
+    addLabel:'New test case'},
+  github:{label:'GitHub Config',icon:'🐙',color:'#374151',colorBg:'#f3f4f6',
+    decisions:[{key:'d0',name:'Accept',label:'✓ Accept',cls:'btn-d0'},{key:'d1',name:'Flag',label:'⚑ Flag',cls:'btn-d1',expandNote:'Flag reason'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Suggested change'}],
+    addLabel:'New rule / field'},
+  agents:{label:'Agent Rules',icon:'🤖',color:'#6366f1',colorBg:'#eef2ff',
+    decisions:[{key:'d0',name:'Accept',label:'✓ Accept',cls:'btn-d0'},{key:'d1',name:'Flag',label:'⚑ Flag',cls:'btn-d1',expandNote:'Concern about this rule'},{key:'d2',name:'Modify',label:'✎ Modify Rule',cls:'btn-d2',expandNote:'Modified rule text'}],
+    addLabel:'New rule'},
+  features:{label:'Features',icon:'🧩',color:'#0d9488',colorBg:'#f0fdfa',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Defer',label:'↓ Defer',cls:'btn-d1',expandNote:'Reason for deferral'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Change to make',expandExtra:'Additional notes'}],
+    addLabel:'New feature'},
+  proposal:{label:'Proposal',icon:'📘',
+    decisions:[{key:'d0',name:'Agree',label:'✓ Agree',cls:'btn-d0'},{key:'d1',name:'Challenge',label:'⚠ Challenge',cls:'btn-d1',expandNote:'What is wrong or missing'},{key:'d2',name:'Change',label:'✎ Change',cls:'btn-d2',expandNote:'Proposed change',expandExtra:'Additional notes'}],
+    addLabel:'New point'},
+  business:{label:'Business case',icon:'💼',
+    decisions:[{key:'d0',name:'Agree',label:'✓ Agree',cls:'btn-d0'},{key:'d1',name:'Challenge',label:'⚠ Challenge',cls:'btn-d1',expandNote:'What is wrong or missing'},{key:'d2',name:'Change',label:'✎ Change',cls:'btn-d2',expandNote:'Proposed change',expandExtra:'Additional notes'}],
+    addLabel:'New point'},
+  product:{label:'Product spec',icon:'🧩',
+    decisions:[{key:'d0',name:'Approve',label:'✓ Approve',cls:'btn-d0'},{key:'d1',name:'Flag',label:'⚠ Flag',cls:'btn-d1',expandNote:'Issue'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Change to make',expandExtra:'Additional notes'}],
+    addLabel:'New requirement'},
+  findings:{label:'Experiment findings',icon:'🧪',
+    decisions:[{key:'d0',name:'Agree',label:'✓ Agree',cls:'btn-d0'},{key:'d1',name:'Challenge',label:'⚠ Challenge',cls:'btn-d1',expandNote:'What is wrong or missing'},{key:'d2',name:'Change',label:'✎ Change',cls:'btn-d2',expandNote:'Proposed change',expandExtra:'Additional notes'}],
+    addLabel:'New finding'},
+  results:{label:'Experiment results',icon:'📊',
+    decisions:[{key:'d0',name:'Accept',label:'✓ Accept',cls:'btn-d0'},{key:'d1',name:'Flag',label:'⚠ Flag',cls:'btn-d1',expandNote:'Issue'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Notes / changes'}],
+    addLabel:'New result'},
+  review:{label:'Saved review',icon:'📝',decisions:[],addLabel:''},
+  general:{label:'Document',icon:'📄',color:'#6b6860',colorBg:'#f0eeeb',
+    decisions:[{key:'d0',name:'Accept',label:'✓ Accept',cls:'btn-d0'},{key:'d1',name:'Reject',label:'✕ Reject',cls:'btn-d1',expandNote:'Reason'},{key:'d2',name:'Modify',label:'✎ Modify',cls:'btn-d2',expandNote:'Notes / changes'}],
+    addLabel:'New item'}
+};
+
+const VERDICTS = ['Approved','Approved with changes','Changes requested','Rejected'];
+const KIND_LABELS = {row:'ROW',list:'ITEM',check:'CHECK',text:'TEXT',heading:'HEADING',meta:'HEADER'};
+
+// Known template files, in suggested review order.
+const FILE_TYPES = {'readme.md':'general','business.md':'business','product.md':'product','features.md':'features','prd.md':'prd','design.md':'design','technical.md':'technical','testing.md':'testing','deployment.md':'deployment','roadmap.md':'roadmap','github.md':'github','agents.md':'agents','findings.md':'findings'};
+const FILE_ORDER = Object.keys(FILE_TYPES);
+
+// typeHint: a type set for the document's group in tools/build-bundle.mjs, if any.
+function detectDocType(path, h1, typeHint) {
+  const base = path.split('/').pop().toLowerCase();
+  if (/(^|\/)reviews\//i.test(path)) return 'review';
+  if (FILE_TYPES[base]) return FILE_TYPES[base];
+  if (typeHint && DOC_TYPES[typeHint]) return typeHint;
+  if (base.includes('proposal')) return 'proposal';
+  const s = (base.replace(/\.(md|markdown|txt)$/, '') + ' ' + (h1 || '')).toLowerCase();
+  const rules = [
+    ['prd', /\b(prd|product requirements?|requirements)\b/],
+    ['design', /\b(design|ux|ui)\b/],
+    ['technical', /\b(technical|tech spec|architecture|api)\b/],
+    ['roadmap', /\b(roadmap|milestones?|sprints?)\b/],
+    ['deployment', /\b(deploy(ment)?|operations|release|infrastructure)\b/],
+    ['testing', /\b(test(ing)?|qa|acceptance)\b/],
+    ['github', /\bgithub\b/],
+    ['agents', /\b(agents?|claude)\b/]
+  ];
+  for (const [type, re] of rules) if (re.test(s)) return type;
+  return 'general';
+}
+
+function docSortKey(path) {
+  const base = path.split('/').pop().toLowerCase();
+  const i = FILE_ORDER.indexOf(base);
+  return (i === -1 ? 100 : i) + ':' + path.toLowerCase();
+}
+
+// Placeholders are text in double curly braces; a preceding "$" marks a
+// GitHub Actions expression, which is not a placeholder.
+const PH_RE = /(^|[^$])(\{\{[^{}\n]*\}\})/g;
+const TBD_RE = /\bTBD\b/g;
+
+function findPlaceholders(text) {
+  const out = [];
+  for (const m of String(text).matchAll(PH_RE)) out.push(m[2]);
+  return out;
+}
+function countTbd(text) { return (String(text).match(TBD_RE) || []).length; }
+function placeholderInner(token) { return token.slice(2, -2).trim(); }
+// Short placeholders (a name, a command, a URL) get a fill-in input; longer
+// ones ask for prose and are better handled with Modify.
+function isShortPlaceholder(token) { return placeholderInner(token).length <= 40; }
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function hash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+function truncate(s, n) { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function splitCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+}
+function isTableSeparator(line) { return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.includes('-') && line.includes('|'); }
+function leadWs(s) { return (/^\s*/.exec(s)[0]).replace(/\t/g, '    ').length; }
+function dedent(lines) {
+  const ind = Math.min(...lines.filter(l => l.trim()).map(leadWs), 99);
+  return lines.map(l => l.replace(/\t/g, '    ').slice(Math.min(ind, leadWs(l))));
+}
+function stripMd(s) { return String(s).replace(/`([^`]*)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'); }
+
+// IDs such as FR-001, OBJ-01, ADR-003, CFG-12, TM-04, M1.
+const ID_RE = /^(?:\*\*|`)?([A-Z][A-Z0-9]{0,9}-\d{1,5}[a-z]?|M\d{1,2})(?![\w-])/;
+const BOILERPLATE_SECTIONS = /^(How this file works|Approval|Revision history)$/i;
+const OPEN_SECTION = /open (questions|decisions)|decisions requested/i;
+
+// ── parsing: a document → reviewable items ────────────────────
+// Items: table rows, top-level list items (with nested content), paragraphs (code blocks
+// included), document header lines and headings with placeholders. Review directives:
+//   <!-- review:focus ID, ID, "quoted text" -->   look at these first
+//   <!-- review:ignore-columns Status -->        columns that don't count as a change
+//   <!-- review:skip -->                         this section is boilerplate
+function parseDoc(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const items = [], sections = [], meta = {};
+  const focus = { ids: new Set(), quotes: [] }, ignoreCols = new Set(), skip = new Set();
+  let h1 = '', h2 = '', h3 = '', para = null, inFence = false, generated = '';
+  const section = () => [h2, h3].filter(Boolean).join(' › ') || (h1 ? 'Introduction' : '');
+  const push = it => { it.section = section(); it.h2 = h2; items.push(it); };
+  const flush = () => {
+    if (!para) return;
+    const c = para.lines.join('\n').trim();
+    if (c) push({ kind: 'text', content: c, start: para.start, end: para.end });
+    para = null;
+  };
+  const addPara = (l, i) => { if (!para) para = { lines: [], start: i, end: i }; para.lines.push(l); para.end = i; };
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const gm = /^\s*<!--\s*([\w-]+):(start|end)\s*-->\s*$/.exec(l);
+    if (gm) { flush(); generated = gm[2] === 'start' ? gm[1] : ''; continue; }
+    if (generated) continue;
+    if (/^\s*(```|~~~)/.test(l)) { addPara(l, i); inFence = !inFence; continue; }
+    if (inFence) { addPara(l, i); continue; }
+    const hm = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    if (hm) {
+      flush();
+      const lvl = hm[1].length, t = hm[2].trim();
+      if (lvl === 1) { h1 = t; h2 = ''; h3 = ''; }
+      else if (lvl === 2) { h2 = t; h3 = ''; sections.push(t); }
+      else if (lvl === 3) { h3 = t; sections.push(h2 ? h2 + ' › ' + t : t); }
+      if (findPlaceholders(t).length) push({ kind: 'heading', content: t, start: i, end: i });
+      continue;
+    }
+    if (!l.trim()) { flush(); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); continue; }   // horizontal rule: not reviewable
+    // Document header: "Status: … | Owner: …", "References: …", and any "Key: value" line right after them (e.g. "Sponsor: …").
+    const prevMeta = items.length && items[items.length - 1].kind === 'meta' && items[items.length - 1].end === i - 1;
+    if (!h2 && (/^(Status|References)\s*:/i.test(l) || (prevMeta && /^\s*[A-Z][\w ()/]{1,30}:\s/.test(l)))) {
+      flush();
+      l.split('|').forEach(part => { const m = /^\s*([A-Za-z ]+?)\s*:\s*(.*)$/.exec(part); if (m) meta[m[1].toLowerCase()] = m[2].trim(); });
+      items.push({ kind: 'meta', section: 'Document header', content: l.trim(), start: i, end: i });
+      continue;
+    }
+    const rd = /^\s*<!--\s*review:([\w-]+)\s*([\s\S]*?)\s*-->\s*$/.exec(l);
+    if (rd) {
+      flush();
+      if (rd[1] === 'focus') rd[2].replace(/"([^"]+)"/g, (m, q) => { focus.quotes.push(q); return ''; }).split(/[\s,]+/).filter(Boolean).forEach(x => focus.ids.add(x));
+      else if (rd[1] === 'ignore-columns') rd[2].split(',').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(c => ignoreCols.add(c));
+      else if (rd[1] === 'skip') skip.add(section());
+      continue;
+    }
+    if (/^\s*<!--/.test(l)) { flush(); while (i < lines.length && !/-->/.test(lines[i])) i++; continue; }
+    if (/^\s*\|/.test(l)) {
+      flush();
+      if (isTableSeparator(lines[i + 1] || '')) {
+        const headers = splitCells(l);
+        i++;
+        while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) {
+          i++;
+          push({ kind: 'row', content: lines[i].trim(), cells: splitCells(lines[i]), headers, start: i, end: i });
+        }
+      } else if (!isTableSeparator(l)) push({ kind: 'row', content: l.trim(), cells: splitCells(l), headers: [], start: i, end: i });
+      continue;
+    }
+    const bm = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(l);
+    if (bm && bm[1].length <= 1) {
+      flush();
+      let j = i + 1;
+      while (j < lines.length) {
+        const s = lines[j];
+        if (!s.trim()) {
+          let k = j; while (k < lines.length && !lines[k].trim()) k++;
+          if (k < lines.length && /^\s{2,}\S/.test(lines[k])) { j = k; continue; }
+          break;
+        }
+        if (/^\s{2,}\S/.test(s)) { j++; continue; }
+        break;
+      }
+      const content = lines.slice(i, j).join('\n').replace(/\s+$/, '');
+      const cm = /^\[([ xX])\]\s*(.*)$/.exec(bm[3]);
+      push({ kind: cm ? 'check' : 'list', content, start: i, end: j - 1, checked: cm ? cm[1] !== ' ' : undefined, lead: cm ? cm[2] : bm[3] });
+      i = j - 1;
+      continue;
+    }
+    addPara(l, i);
+  }
+  flush();
+
+  const seen = {};
+  for (const it of items) {
+    let id = '', title = '';
+    if (it.kind === 'row') {
+      const m = ID_RE.exec(it.cells[0] || '');
+      id = m ? m[1] : '';
+      title = (id ? it.cells.slice(1) : it.cells).find(c => c) || it.cells[0] || '(empty row)';
+    } else if (it.kind === 'list' || it.kind === 'check') {
+      const lead = it.lead.trim(), m = ID_RE.exec(lead);
+      id = m ? m[1] : '';
+      title = id ? lead.slice(m[0].length).replace(/^\s*(\*\*|`)?\s*(\([^)]*\))?\s*[:—–-]?\s*(\*\*|`)?\s*/, '') : lead;
+      if (!title) title = lead;
+      delete it.lead;
+    } else {
+      title = it.content.split('\n').find(x => x.trim() && !/^\s*(```|~~~)/.test(x)) || it.content;
+    }
+    it.id = id;
+    it.title = truncate(stripMd(title.replace(/^[-*+]\s+/, '')), 100);
+    it.line = it.start + 1;
+    it.hash = hash(it.content);
+    it.phs = [];
+    if (it.kind === 'row') it.cells.forEach((c, k) => findPlaceholders(c).forEach(t => it.phs.push({ token: t, col: it.headers[k] || 'Column ' + (k + 1) })));
+    else findPlaceholders(it.content).forEach(t => it.phs.push({ token: t, col: '' }));
+    it.placeholders = it.phs.map(p => p.token);
+    it.tbd = countTbd(it.content);
+    it.rhash = it.kind === 'row' && ignoreCols.size && it.headers.some(h => ignoreCols.has(h.toLowerCase()))
+      ? hash(it.cells.filter((c, k) => !ignoreCols.has(String(it.headers[k] || '').toLowerCase())).join('|'))
+      : it.hash;
+    it.focus = (!!id && focus.ids.has(id)) || focus.quotes.some(q => it.content.includes(q));
+    const inSkipped = skip.has(it.section) || skip.has(it.h2) || BOILERPLATE_SECTIONS.test(it.h2 || '');
+    it.boiler = !it.focus && !it.phs.length && !it.tbd && (it.kind === 'meta' || inSkipped || (it.kind === 'text' && !it.h2));
+    delete it.h2;
+    let key = id || it.kind + '|' + it.section + '|' + it.rhash;
+    if (seen[key]) { seen[key]++; key += '~' + seen[key]; } else seen[key] = 1;
+    it.key = key;
+  }
+  return { items, sections: [...new Set(sections)], meta, h1 };
+}
+
+// ── Review only what changed ────────────────────────────
+// Every review file ends with a baseline: the items the reviewer accepted, as key → review
+// hash. Items whose text is unchanged since some earlier accepted review are carried forward
+// (accepted again without being shown); new and edited items are reviewed.
+const BASELINE_RE = /<!--\s*review-baseline\s+(\{[\s\S]*?\})\s*-->/;
+function parseBaseline(md) {
+  md = String(md);
+  const doc = (/^- Document: `([^`]+)`/m.exec(md) || [])[1];
+  const m = BASELINE_RE.exec(md);
+  if (!doc || !m) return null;
+  try { return { path: doc, items: JSON.parse(m[1]) }; } catch (e) { return null; }
+}
+// Merges the baselines of many review files: path → key → set of accepted hashes.
+function mergeBaselines(texts) {
+  const out = {};
+  for (const t of texts) {
+    const b = parseBaseline(t); if (!b) continue;
+    const m = out[b.path] || (out[b.path] = {});
+    for (const [k, h] of Object.entries(b.items)) (m[k] || (m[k] = new Set())).add(h);
+  }
+  return out;
+}
+function baselineComment(entries) {
+  const json = JSON.stringify(entries).replace(/--/g, '-\\u002d');
+  return '<!-- review-baseline ' + json + ' -->';
+}
+// Splits a document's items into those to review, those carried forward unchanged and
+// boilerplate. Items the agent asked about (review:focus) and items with placeholders are
+// always reviewed. With showAll, everything is reviewed.
+function partitionItems(items, baseline, showAll) {
+  const out = { review: [], carried: [], boiler: [] };
+  for (const it of items) {
+    if (showAll || it.focus || it.placeholders.length) out.review.push(it);
+    else if (it.boiler) out.boiler.push(it);
+    else if (baseline && baseline[it.key] && baseline[it.key].has(it.rhash)) out.carried.push(it);
+    else out.review.push(it);
+  }
+  return out;
+}
+
+// ── Project setup ──────────────────────────────────────
+const LICENSES = ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'GPL-3.0-only', 'Proprietary — all rights reserved'];
+const APP_KINDS = ['Web client', 'Server/API', 'Mobile client', 'Desktop client', 'Worker'];
+
+const SETUP_GROUPS = [
+  { title: 'Project', hint: 'Used in README.md and AGENTS.md.', fields: [
+    { key: 'project.name', label: 'Project name', required: true },
+    { key: 'project.license', label: 'License', type: 'license', required: true },
+    { key: 'project.description', label: 'One-line description', full: true, required: true, placeholder: 'What it does and for whom' }
+  ]},
+  { title: 'GitHub', hint: 'Detected from the folder\'s .git settings where possible. Never enter tokens here.', fields: [
+    { key: 'github.repo', label: 'Repository', required: true, validate: 'repo', placeholder: 'https://github.com/owner/repo or owner/repo' },
+    { key: 'github.defaultBranch', label: 'Default branch', required: true, validate: 'branch', placeholder: 'main' },
+    { key: 'github.project', label: 'GitHub Project number', validate: 'number', placeholder: 'From the Project URL, e.g. 3' }
+  ]},
+  { title: 'People', hint: 'GitHub usernames or @org/team names (no emails). Used in doc headers, CODEOWNERS and release approval.', fields: [
+    { key: 'people.docOwner', label: 'Document owner', required: true, validate: 'ghUser', placeholder: '@username' },
+    { key: 'people.releaseOwner', label: 'Release owner', required: true, validate: 'ghUser', placeholder: '@username' },
+    { key: 'people.codeOwner', label: 'Default code owner', required: true, validate: 'ghUser', placeholder: '@username or @org/team' }
+  ]},
+  { title: 'Conventions', hint: 'Used in AGENTS.md. The defaults match the template.', fields: [
+    { key: 'conventions.branch', label: 'Branch naming', default: '123-short-title' },
+    { key: 'conventions.commit', label: 'Commit convention', default: 'Conventional Commits, scoped by app' }
+  ]}
+];
+const SETUP_FIELDS = SETUP_GROUPS.flatMap(g => g.fields);
+
+function newSetup() {
+  const values = {};
+  SETUP_FIELDS.forEach(f => { values[f.key] = f.default || ''; });
+  return { values, apps: [], packages: [], sources: {} };
+}
+
+function parseRepo(v) {
+  v = String(v || '').trim();
+  const m = /^(?:https?:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(v) || /^([\w.-]+)\/([\w.-]+)$/.exec(v);
+  return m ? m[1] + '/' + m[2] : '';
+}
+function parseGitConfig(text) {
+  const m = /\[remote "origin"\][^[]*?\burl\s*=\s*(\S+)/.exec(String(text));
+  return m ? parseRepo(m[1]) : '';
+}
+function parseGitHead(text) {
+  const m = /^ref:\s*refs\/heads\/(\S+)/.exec(String(text).trim());
+  return m ? m[1] : '';
+}
+// Branch names under a ref prefix (e.g. "refs/heads/") listed in .git/packed-refs.
+function packedBranches(text, prefix) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = /^[0-9a-f]{7,}\s+(\S+)$/.exec(line.trim());
+    if (m && m[1].startsWith(prefix)) out.push(m[1].slice(prefix.length));
+  }
+  return out;
+}
+// The repository's default branch from what .git holds. .git/HEAD is only the
+// branch that happens to be checked out, so it is the last resort.
+// g: { originHead, localBranches, remoteBranches, head } (file text and name lists).
+function detectDefaultBranch(g) {
+  const m = /^ref:\s*refs\/remotes\/[^/]+\/(\S+)/.exec(String(g.originHead || '').trim());
+  if (m) return { branch: m[1], source: 'Detected from origin/HEAD' };
+  const has = b => (g.remoteBranches || []).includes(b) || (g.localBranches || []).includes(b);
+  for (const b of ['main', 'master']) if (has(b)) return { branch: b, source: 'Detected: the repository has a ' + b + ' branch' };
+  const head = parseGitHead(g.head);
+  return head ? { branch: head, source: 'The checked-out branch (.git/HEAD); confirm it is the default branch' } : { branch: '', source: '' };
+}
+// An app can be more than one kind (e.g. a Tauri app is a desktop and a mobile client).
+// Older saved setups stored a single "kind".
+function appKinds(a) { return Array.isArray(a.kinds) ? a.kinds : a.kind ? [a.kind] : []; }
+function normUser(v) { v = String(v || '').trim(); return v && !v.startsWith('@') ? '@' + v : v; }
+
+const VALIDATORS = {
+  repo: v => parseRepo(v) ? '' : 'Use https://github.com/owner/repo or owner/repo',
+  branch: v => /^[A-Za-z0-9._/-]+$/.test(v) && !/\.\.|\/\/|^\/|\/$|\.lock$/.test(v) ? '' : 'Not a valid branch name',
+  number: v => /^\d+$/.test(v) ? '' : 'Use the number from the Project URL',
+  ghUser: v => /^@?[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/.test(String(v).trim()) ? '' : 'Use a GitHub username or @org/team (no emails)',
+  appName: v => /^[a-z][a-z0-9-]{0,29}$/.test(v) ? '' : 'Lowercase letters, digits and hyphens, starting with a letter'
+};
+
+function fieldError(field, value) {
+  value = String(value || '').trim();
+  if (!value) return field.required ? 'Required' : '';
+  return field.validate ? VALIDATORS[field.validate](value) : '';
+}
+
+// Errors for app and package rows, keyed "apps.0.name" etc.
+function listErrors(setup) {
+  const errs = {}, names = {};
+  const check = (list, prefix) => list.forEach((r, i) => {
+    const n = (r.name || '').trim();
+    const e = n ? VALIDATORS.appName(n) : 'Required';
+    if (e) errs[prefix + '.' + i + '.name'] = e;
+    else if (names[n]) errs[prefix + '.' + i + '.name'] = 'Name already used';
+    names[n] = true;
+    if (prefix === 'apps' && !appKinds(r).length) errs[prefix + '.' + i + '.kind'] = 'Required';
+    if (r.owner && r.owner.trim() && VALIDATORS.ghUser(r.owner)) errs[prefix + '.' + i + '.owner'] = VALIDATORS.ghUser(r.owner);
+  });
+  check(setup.apps || [], 'apps');
+  check(setup.packages || [], 'packages');
+  return errs;
+}
+
+function setupStatus(setup) {
+  const required = SETUP_FIELDS.filter(f => f.required);
+  let done = required.filter(f => !fieldError(f, setup.values[f.key])).length;
+  const listErrs = listErrors(setup);
+  const appsOk = (setup.apps || []).length > 0 && !Object.keys(listErrs).some(k => k.startsWith('apps.'));
+  if (appsOk) done++;
+  const fieldErrs = SETUP_FIELDS.filter(f => setup.values[f.key] && fieldError(f, setup.values[f.key])).length;
+  return { done, total: required.length + 1, errors: fieldErrs + Object.keys(listErrs).length };
+}
+
+function hasSetupContent(setup) {
+  if (!setup) return false;
+  return SETUP_FIELDS.some(f => (setup.values[f.key] || '') !== (f.default || '')) || (setup.apps || []).length > 0 || (setup.packages || []).length > 0;
+}
+
+// Which setup fact answers a placeholder, if any. The "owner" placeholder means the
+// document owner only in a document header; in tables it is a per-row owner.
+function factForPlaceholder(token, item) {
+  const t = placeholderInner(token).toLowerCase();
+  if (t === 'project name') return 'project.name';
+  if (t.startsWith('one-line description')) return 'project.description';
+  if (t.startsWith('license name')) return 'project.license';
+  if (t === 'owner/repo') return 'github.repo';
+  if (t.startsWith('owner, project number')) return 'github.project';
+  if (t === 'main') return 'github.defaultBranch';
+  if (t.startsWith('branch convention')) return 'conventions.branch';
+  if (t.startsWith('commit convention')) return 'conventions.commit';
+  if (t === 'default-owner') return 'people.codeOwner';
+  if (item && item.kind === 'meta') {
+    if (t === 'owner') return 'people.docOwner';
+    if (t === 'yyyy-mm-dd') return 'auto.date';
+  }
+  if (/^app \d+, e\.g\. [\w-]+$/.test(t) || ['web', 'api', 'mobile', 'desktop', 'ops-api', 'api-contract', 'ops-api-contract'].includes(t)) return 'apps';
+  return '';
+}
+
+function factValue(setup, key) {
+  if (!setup || !key) return '';
+  if (key === 'auto.date') return 'set to the date the review is applied';
+  if (key === 'apps') {
+    const names = (setup.apps || []).concat(setup.packages || []).map(a => (a.name || '').trim()).filter(Boolean);
+    return names.length ? names.join(', ') : '';
+  }
+  return (setup.values[key] || '').trim();
+}
+
+// The state of each placeholder occurrence in an item: answered by setup, filled
+// in during review, or still open.
+function placeholderStates(item, setup, fills) {
+  const values = (fills && fills.values) || {};
+  return item.phs.map((p, i) => {
+    const fact = factForPlaceholder(p.token, item);
+    const fv = fact ? factValue(setup, fact) : '';
+    if (fv) return { ...p, i, fact, value: fv, source: 'setup' };
+    const v = (values[i] || '').trim();
+    if (v) return { ...p, i, fact, value: v, source: 'fill' };
+    return { ...p, i, fact, value: '', source: '' };
+  });
+}
+
+function localDate(d) { return (d || new Date()).toLocaleDateString('en-CA'); }
+
+// The name part of a document's review files: its file name (docs/PRD.md → PRD), or, when
+// another document has the same file name, its path with "-" for "/" (docs/TECHNICAL.md →
+// docs-TECHNICAL, beside a TECHNICAL.md at the root).
+function reviewBase(path, allPaths) {
+  const name = p => p.split('/').pop().replace(/\.(md|markdown|txt)$/i, '');
+  const clash = (allPaths || []).some(p => p !== path && name(p).toLowerCase() === name(path).toLowerCase());
+  return clash ? path.replace(/\.(md|markdown|txt)$/i, '').replace(/[\/\\]+/g, '-') : name(path);
+}
+function reviewFileName(base, date, n) {
+  return date + '-' + base + (n && n > 1 ? '-' + n : '') + '.md';
+}
+
+function fenceBlock(s) {
+  const runs = s.match(/`{3,}/g);
+  const f = '`'.repeat(runs ? Math.max(...runs.map(r => r.length)) + 1 : 3);
+  return f + '\n' + s + '\n' + f;
+}
+function cell(v) { return String(v || '').replace(/\|/g, '\\|').replace(/\n/g, ' ') || '_Not set_'; }
+
+function hasFills(state) {
+  return Object.values((state && state.fills) || {}).some(f => Object.values(f.values || {}).some(v => String(v).trim()));
+}
+// Accepts every item without a decision, optionally only those in one section.
+// Never changes an existing decision (flagged or modified items stay as they are).
+// Returns the number of items accepted.
+function acceptRemaining(items, decisions, section) {
+  let n = 0;
+  for (const it of items) {
+    if (decisions[it.key] || (section !== undefined && it.section !== section)) continue;
+    decisions[it.key] = { d: 'd0', note: '', extra: '', hash: it.hash, bulk: true };
+    n++;
+  }
+  return n;
+}
+
+// Decisions first: an item needs a decision when it has a placeholder nobody has answered,
+// a TBD, an open decision (OD-… or DEC-…, unless it already says Decided), a proposed ADR or
+// a row in an "Open questions" / "Decisions requested" section.
+function needsDecision(item, setup, fills) {
+  if (item.focus) return true;
+  if (placeholderStates(item, setup, fills).some(s => !s.value)) return true;
+  if (item.tbd) return true;
+  if (/^(OD|DEC)-/.test(item.id || '') && !/\bDecided\b/i.test(item.content)) return true;
+  if (/^ADR-/.test(item.id || '') && /\bProposed\b/i.test(item.content)) return true;
+  if (OPEN_SECTION.test(item.section || '') && item.kind !== 'text') return true;
+  return false;
+}
+
+// Items in review order: with mode 'decisions', those needing a decision first, then the
+// rest; each group in document order. Returns { items, decisionCount }.
+function orderItems(items, mode, setup, fillsOf) {
+  const byLine = items.slice().sort((a, b) => a.line - b.line);
+  if (mode !== 'decisions') return { items: byLine, decisionCount: 0 };
+  const first = byLine.filter(it => needsDecision(it, setup, fillsOf(it)));
+  return { items: first.concat(byLine.filter(it => !first.includes(it))), decisionCount: first.length };
+}
+
+// "Approve as drafted": the reviewer accepts every undecided item in bulk and gives the
+// verdict Approved in one step, so the approval is recorded as the reviewer's, never written
+// by an agent. Items already flagged or changed keep their decision. Returns the number accepted.
+function approveAsDrafted(items, state) {
+  const n = acceptRemaining(items, state.decisions);
+  state.verdict = 'Approved';
+  state.asDrafted = true;
+  return n;
+}
+
+// Review text without the parts that change on every export or when an agent
+// applies it (date, reviewer, review status, resolutions), for spotting re-exports
+// that record nothing new.
+function normalizeReview(md) {
+  return String(md)
+    .replace(/^- (Date|Reviewer|Review status): .*$/gm, '')
+    .replace(/^Resolution: .*$/gm, 'Resolution:')
+    .replace(/\s+/g, ' ').trim();
+}
+// What a document review asks the agent to do: its verdict and its requests (and, for
+// FEATURES.md, which items were accepted, since accepting a feature approves it). Line
+// numbers, dates, coverage counts and document versions don't count as a change.
+function reviewRequests(md) {
+  md = String(md).replace(/\r\n?/g, '\n') + '\n## ';
+  // Only document reviews; the project setup review (no "- Document:" line) is compared whole.
+  if (!/^# Review: /.test(md) || !/^- Document: /m.test(md)) return null;
+  const verdict = (/^- Verdict: (.*)$/m.exec(md) || [])[1] || '';
+  const heads = ['Action required', 'Added items', 'Placeholder values'];
+  if (/^> Features: /m.test(md)) heads.push('Accepted');
+  const parts = heads.map(h => {
+    const m = new RegExp('^## ' + h + ' \\(\\d+\\)\n([\\s\\S]*?)(?=^## )', 'm').exec(md);
+    return h + ':' + (m ? m[1] : '');
+  });
+  return [verdict].concat(parts).join('\n')
+    .replace(/^Resolution: .*$/gm, '')
+    .replace(/ · Line \d+| \(line \d+\)|^\d+ of these were accepted in bulk.*$/gm, '')
+    .replace(/\s+/g, ' ').trim();
+}
+function sameReview(a, b) {
+  const ra = reviewRequests(a), rb = reviewRequests(b);
+  if (ra !== null && rb !== null) return ra === rb;
+  return normalizeReview(a) === normalizeReview(b);
+}
+
+// The newest existing review file for a document, from the file names in
+// docs/reviews (YYYY-MM-DD-<name>.md, then -2, -3 … on the same day).
+function latestReviewFile(names, reviewBaseName) {
+  const base = reviewBaseName.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^(\\d{4}-\\d{2}-\\d{2})-' + base + '(?:-(\\d+))?\\.md$');
+  let best = null;
+  for (const n of names) {
+    const m = re.exec(n); if (!m) continue;
+    const k = m[1] + '|' + String(+(m[2] || 1)).padStart(4, '0');
+    if (!best || k > best.k) best = { name: n, k };
+  }
+  return best ? best.name : '';
+}
+
+function hasReviewContent(state) {
+  return !!(state && (Object.keys(state.decisions || {}).length || (state.added || []).length || state.verdict || hasFills(state)));
+}
+
+// Builds the review file an agent applies to the document. Entries are keyed by
+// the document's own IDs (or quoted titles) with line numbers as of the review.
+function buildReviewMarkdown(doc, state, opts) {
+  const tc = DOC_TYPES[doc.docType] || DOC_TYPES.general;
+  // Always in document order, whatever order the reviewer worked in.
+  const items = doc.items.slice().sort((a, b) => a.line - b.line);
+  const decOf = k => tc.decisions.find(d => d.key === k) || { name: k };
+  const decisions = state.decisions || {};
+  const added = state.added || [];
+  const fills = state.fills || {};
+  const setup = opts.setup || null;
+  const ref = it => it.id || '"' + it.title + '"';
+  const decided = items.filter(it => decisions[it.key]);
+  const action = decided.filter(it => decisions[it.key].d !== 'd0');
+  const accepted = decided.filter(it => decisions[it.key].d === 'd0');
+  const notReviewed = items.filter(it => !decisions[it.key]);
+  const carried = doc.carried || [], boiler = doc.boiler || [];
+  const everything = items.concat(carried, boiler).sort((a, b) => a.line - b.line);
+  const states = new Map(everything.map(it => [it, placeholderStates(it, setup, fills[it.key])]));
+  const filled = items.filter(it => states.get(it).some(s => s.source === 'fill'));
+  const open = everything.filter(it => states.get(it).some(s => !s.value));
+  const fromSetup = everything.reduce((n, it) => n + states.get(it).filter(s => s.source === 'setup').length, 0);
+  const tbdItems = everything.filter(it => it.tbd);
+  // The baseline for the next review: what is accepted now, what was carried forward, and
+  // (in FEATURES.md) deferred features, since deferring is settled once applied.
+  const baseline = {};
+  for (const it of items) {
+    const d = decisions[it.key];
+    if (d && (d.d === 'd0' || (doc.docType === 'features' && d.d === 'd1'))) baseline[it.key] = it.rhash || it.hash;
+  }
+  for (const it of carried) baseline[it.key] = it.rhash || it.hash;
+  const m = doc.meta || {};
+  const docInfo = [m.status && 'status ' + m.status, m.version && 'version ' + m.version].filter(Boolean).join(', ');
+
+  const L = [];
+  L.push('# Review: ' + doc.path, '');
+  L.push('- Document: `' + doc.path + '`' + (docInfo ? ' (' + docInfo + ' at time of review)' : ''));
+  L.push('- Reviewer: ' + (opts.reviewer || 'Unnamed reviewer'));
+  L.push('- Date: ' + opts.date);
+  L.push('- Verdict: ' + (state.verdict || 'Not given') + (state.asDrafted && state.verdict === 'Approved' ? ' (approved as drafted by the reviewer: every item not flagged or changed was accepted in bulk)' : ''));
+  L.push('- Coverage: ' + decided.length + ' of ' + items.length + ' items decided; ' + action.length + ' need action; ' + added.length + ' added; ' + filled.length + ' with placeholder values' +
+    (carried.length ? '; ' + carried.length + ' unchanged since an earlier review' : '') + (boiler.length ? '; ' + boiler.length + ' boilerplate' : ''));
+  L.push('- Review status: Open', '');
+  L.push('> For agents: apply every entry under "Action required", "Added items" and "Placeholder values" to `' + doc.path + '`, then replace each "Resolution: pending" with what you did (or why not). Set "Review status" to Applied when all entries are resolved, or Partially applied otherwise. Leave accepted items unchanged. Line numbers refer to the document as reviewed; find items by ID or text if it has changed. Follow AGENTS.md "Applying doc reviews".', '');
+  if (doc.docType === 'features') L.push('> Features: set Status to `approved` for every `proposed` feature under "Accepted" (other statuses stay as they are), and to `deferred` for every "Defer". Add rows built from the lists exactly as given; write features described in words as rows with status `proposed`.', '');
+
+  L.push('## Action required (' + action.length + ')', '');
+  if (!action.length) L.push('None.', '');
+  for (const it of action) {
+    const d = decisions[it.key], dec = decOf(d.d);
+    L.push('### ' + ref(it) + ' · ' + dec.name, '');
+    L.push('Section: ' + (it.section || '(none)') + ' · Line ' + it.line, '');
+    L.push('Original:', '', fenceBlock(it.content), '');
+    if (d.note) L.push('**' + (dec.expandNote || 'Notes') + ':** ' + d.note.trim(), '');
+    if (d.extra) L.push('**' + (dec.expandExtra || 'Additional notes') + ':** ' + d.extra.trim(), '');
+    if (!d.note && !d.extra) L.push('_No notes given._', '');
+    L.push('Resolution: pending', '');
+  }
+
+  L.push('## Added items (' + added.length + ')', '');
+  if (!added.length) L.push('None.', '');
+  // List items first: added features may refer to them.
+  const addedOrder = added.filter(a => a.struct && a.struct.type === 'list').concat(added.filter(a => !(a.struct && a.struct.type === 'list')));
+  for (const a of addedOrder) {
+    L.push('### ' + (a.struct ? a.struct.pid + ' · ' : '') + truncate(a.title, 80), '');
+    L.push('Add to section: ' + (a.section || '(choose an appropriate section)'), '');
+    if (a.struct) L.push(...structuredAddedLines(a));
+    else {
+      L.push(a.title.trim(), '');
+      if (a.described) L.push('_Described in words. Write it as a feature row with status `proposed`, using the existing users, actions, resources and surfaces where they fit; add a list item only where none fits, and say so in the resolution._', '');
+    }
+    if (a.details) L.push('**Details:** ' + a.details.trim(), '');
+    L.push('Resolution: pending', '');
+  }
+
+  L.push('## Placeholder values (' + filled.length + ')', '');
+  if (!filled.length) L.push('None.', '');
+  for (const it of filled) {
+    L.push('### ' + ref(it) + ' · Fill placeholders', '');
+    L.push('Section: ' + (it.section || '(none)') + ' · Line ' + it.line, '');
+    for (const s of states.get(it).filter(x => x.source === 'fill')) {
+      L.push('- ' + (s.col ? 'Column "' + s.col + '": ' : '') + '`' + s.token + '` → ' + s.value.trim());
+    }
+    L.push('', 'Resolution: pending', '');
+  }
+
+  L.push('## Unfilled placeholders (' + open.length + ')', '');
+  if (fromSetup) L.push(fromSetup + ' placeholder' + (fromSetup !== 1 ? 's are' : ' is') + ' answered by the project setup review and not listed here.', '');
+  if (!open.length) L.push('None.', '');
+  for (const it of open) L.push('- ' + ref(it) + ' (line ' + it.line + '): ' + states.get(it).filter(s => !s.value).map(s => '`' + s.token + '`').join(', '));
+  if (open.length) L.push('');
+
+  if (tbdItems.length) {
+    L.push('## Open TBDs (' + tbdItems.length + ')', '');
+    for (const it of tbdItems) L.push('- ' + ref(it) + ' (line ' + it.line + ')');
+    L.push('');
+  }
+
+  L.push('## Accepted (' + accepted.length + ')', '');
+  if (!accepted.length) L.push('None.', '');
+  const bulk = accepted.filter(it => decisions[it.key].bulk).length;
+  if (bulk) L.push(bulk + ' of these were accepted in bulk ("Accept all"), without being opened one by one.', '');
+  for (const it of accepted) L.push('- ' + ref(it) + (it.id ? ' — ' + it.title : '') + ' (line ' + it.line + ')');
+  if (accepted.length) L.push('');
+
+  if (carried.length || boiler.length) {
+    L.push('## Not shown (' + (carried.length + boiler.length) + ')', '');
+    if (carried.length) L.push('- ' + carried.length + ' item' + (carried.length !== 1 ? 's' : '') + ' unchanged since an earlier review, accepted again without being shown.');
+    if (boiler.length) L.push('- ' + boiler.length + ' boilerplate item' + (boiler.length !== 1 ? 's' : '') + ' (document header, introduction, "How this file works", "Approval"), approved with the document.');
+    L.push('');
+  }
+
+  L.push('## Not reviewed (' + notReviewed.length + ')', '');
+  if (!notReviewed.length) L.push('None.', '');
+  for (const it of notReviewed) L.push('- ' + ref(it) + (it.id ? ' — ' + it.title : '') + ' (line ' + it.line + ')');
+  L.push('', baselineComment(baseline));
+  return L.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+// ── Features (docs/FEATURES.md) ─────────────────────────
+// A feature is user + action + resource (+ scope) on surfaces, built from the lists below.
+// Each list is a table under its own heading; `label` is the column shown in dropdowns.
+const FEATURE_LISTS = [
+  { key: 'users', heading: 'Users', prefix: 'U', noun: 'user', label: 'Name', cols: [
+    { name: 'Name', required: true },
+    { name: 'Kind', options: ['person', 'app', 'agent', 'system'] },
+    { name: 'Description' },
+    { name: 'Priority', options: ['Must', 'Should', 'Could', 'Deferred'] }] },
+  { key: 'actions', heading: 'Actions', prefix: 'A', noun: 'action', label: 'Verb', cols: [
+    { name: 'Verb', required: true, hint: 'e.g. approves' },
+    { name: 'Meaning' },
+    { name: 'Writes data', options: ['yes', 'no'] }] },
+  { key: 'resources', heading: 'Resources', prefix: 'R', noun: 'resource', label: 'Name', cols: [
+    { name: 'Name', required: true },
+    { name: 'Kind', options: ['stored', 'derived'] },
+    { name: 'Belongs to', hint: 'e.g. R-01, or —' },
+    { name: 'Description' }] },
+  { key: 'surfaces', heading: 'Surfaces', prefix: 'S', noun: 'surface', label: 'Name', cols: [
+    { name: 'Name', required: true },
+    { name: 'App or package', hint: 'e.g. apps/web' },
+    { name: 'Description' },
+    { name: 'Priority', options: ['Must', 'Should', 'Could', 'Deferred'] }] },
+  { key: 'journeys', heading: 'Journeys', prefix: 'J', noun: 'journey', label: 'Name', cols: [
+    { name: 'Name', required: true },
+    { name: 'Main user', list: 'users' },
+    { name: 'Goal' },
+    { name: 'Features, in order', auto: true },
+    { name: 'Milestone', hint: 'e.g. M1' }] }
+];
+const FEATURE_PRIORITIES = ['Must', 'Should', 'Could', "Won't"];
+const FEATURE_STATUSES = ['approved', 'proposed', 'deferred', 'out-of-scope'];
+const FEATURE_ID_RE = /\b(?:U|A|R|S|J|FT)-\d+\b/g;
+
+function isFeaturesDoc(doc) { return doc && doc.docType === 'features'; }
+
+// The rows of the table under "## <heading>", as objects keyed by column name.
+function tableUnder(text, heading) {
+  const lines = String(text).split(/\r?\n/);
+  const start = lines.findIndex(l => l.trim() === '## ' + heading);
+  if (start < 0) return [];
+  const rows = []; let headers = null;
+  for (let i = start + 1; i < lines.length && !/^##\s/.test(lines[i]); i++) {
+    const l = lines[i].trim();
+    if (!l.startsWith('|')) { if (headers && rows.length) break; continue; }
+    if (isTableSeparator(l)) continue;
+    const cells = splitCells(l);
+    if (!headers) { headers = cells; continue; }
+    rows.push(Object.fromEntries(headers.map((h, j) => [h, cells[j] !== undefined ? cells[j] : ''])));
+  }
+  return rows;
+}
+
+// Every list and the features of a FEATURES.md, plus what the reviewer added this session.
+function featureModel(text, added) {
+  const m = { features: tableUnder(text, 'Features').filter(r => /^FT-\d+$/.test(r.ID)) };
+  for (const cfg of FEATURE_LISTS) m[cfg.key] = tableUnder(text, cfg.heading).filter(r => new RegExp('^' + cfg.prefix + '-\\d+$').test(r.ID));
+  for (const a of added || []) {
+    if (!a.struct) continue;
+    if (a.struct.type === 'list') m[a.struct.list].push(Object.assign({ ID: a.struct.pid, pending: true }, a.struct.values));
+    if (a.struct.type === 'feature') m.features.push(Object.assign({ ID: a.struct.pid, pending: true }, a.struct.values));
+  }
+  return m;
+}
+
+// Next free ID with the given prefix, keeping the digit count already in use (U-01, FT-001).
+function nextFeatureId(prefix, rows) {
+  let max = 0, width = prefix === 'FT' ? 3 : 2;
+  for (const r of rows) {
+    const mt = new RegExp('^' + prefix + '-(\\d+)$').exec(r.ID || '');
+    if (mt) { max = Math.max(max, Number(mt[1])); width = Math.max(width, mt[1].length); }
+  }
+  return prefix + '-' + String(max + 1).padStart(width, '0');
+}
+
+function listLabel(model, key, id) {
+  const cfg = FEATURE_LISTS.find(c => c.key === key);
+  const r = (model[key] || []).find(x => x.ID === id);
+  return r ? r[cfg.label] : id;
+}
+
+// "U-01 Admin": the ID with its name, as feature rows write references.
+function listRef(model, key, id) { return id ? id + ' ' + listLabel(model, key, id) : '—'; }
+
+function mdCell(v) { v = String(v == null ? '' : v).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim(); return v || '—'; }
+
+function listRow(cfg, id, values) {
+  return '| ' + [id].concat(cfg.cols.map(c => values[c.name])).map(mdCell).join(' | ') + ' |';
+}
+
+// f: { user, action, resource, scope, surfaces[], outcome, priority, dependsOn[], journey, status }
+function featureRow(model, id, f) {
+  return '| ' + [
+    id, listRef(model, 'users', f.user), listRef(model, 'actions', f.action), listRef(model, 'resources', f.resource),
+    f.scope, (f.surfaces || []).join(', '), f.outcome, f.priority, (f.dependsOn || []).join(', '),
+    f.journey, '— (new)', f.status
+  ].map(mdCell).join(' | ') + ' |';
+}
+
+// "Admin edits Cost (own project) on Web dashboard, Desktop app"
+function featureSentence(model, f) {
+  const parts = [listLabel(model, 'users', f.user), listLabel(model, 'actions', f.action), listLabel(model, 'resources', f.resource)].filter(Boolean);
+  let s = parts.join(' ');
+  if (f.scope) s += ' (' + f.scope + ')';
+  if ((f.surfaces || []).length) s += ' on ' + f.surfaces.map(id => listLabel(model, 'surfaces', id)).join(', ');
+  return s;
+}
+
+// The rows a FEATURES.md review asks the agent to add, for one added item.
+function structuredAddedLines(a) {
+  const s = a.struct, L = [];
+  if (s.type === 'feature') {
+    L.push('Add this row to the Features table exactly as given (the reviewer built it from the lists):', '', fenceBlock(s.row), '');
+    if (s.values.journey) L.push('Also add ' + s.pid + ' to the "Features, in order" cell of ' + s.values.journey + '.', '');
+  } else {
+    L.push('Add this row to the ' + FEATURE_LISTS.find(c => c.key === s.list).heading + ' table exactly as given:', '', fenceBlock(s.row), '');
+  }
+  L.push('If ' + s.pid + ' is already taken, use the next free ID and update every reference to it in this review.', '');
+  return L;
+}
+
+// Builds the project setup review: the facts plus every file they must be applied to.
+// Pull request approvals for the ruleset: 0 when one person owns everything (they can't
+// approve their own pull requests), otherwise 1.
+function requiredApprovals(setup) {
+  const people = ['people.docOwner', 'people.releaseOwner', 'people.codeOwner'].map(k => normUser(setup.values[k]))
+    .concat((setup.apps || []).concat(setup.packages || []).map(a => normUser(a.owner)))
+    .filter(Boolean).map(x => x.toLowerCase());
+  const unique = [...new Set(people)];
+  return unique.length === 1 && !unique[0].includes('/') ? 0 : 1;
+}
+
+function buildSetupMarkdown(setup, opts) {
+  const v = k => (setup.values[k] || '').trim();
+  const apps = (setup.apps || []).filter(a => (a.name || '').trim());
+  const pkgs = (setup.packages || []).filter(p => (p.name || '').trim());
+  const repo = parseRepo(v('github.repo'));
+  const owner = a => normUser(a.owner) || normUser(v('people.codeOwner')) || '_default code owner_';
+  const appNames = apps.map(a => a.name.trim());
+  const hasMobile = apps.some(a => appKinds(a).includes('Mobile client'));
+  const hasDesktop = apps.some(a => appKinds(a).includes('Desktop client'));
+  const removeSections = [!hasMobile && '"Mobile releases"', !hasDesktop && '"Desktop releases"'].filter(Boolean);
+  const st = setupStatus(setup);
+
+  const L = [];
+  L.push('# Review: project setup', '');
+  L.push('- Reviewer: ' + (opts.reviewer || 'Unnamed reviewer'));
+  L.push('- Date: ' + opts.date);
+  L.push('- Completeness: ' + st.done + ' of ' + st.total + ' required facts' + (st.errors ? '; ' + st.errors + ' invalid value(s) need checking' : ''));
+  L.push('- Review status: Open', '');
+  L.push('> For agents: apply these facts to every file under "Where to apply", replacing the matching placeholders. Expand per-app tables, columns, jobs and lines to exactly the apps listed (remove the template\'s example apps that are not listed). Replace each "Resolution: pending" with what you changed. Set "Review status" to Applied when all entries are resolved, or Partially applied otherwise. Follow AGENTS.md "Applying doc reviews". Facts marked _Not set_ stay as placeholders.', '');
+
+  L.push('## Facts', '', '| Fact | Value |', '|---|---|');
+  for (const f of SETUP_FIELDS) {
+    let val = v(f.key);
+    if (f.key === 'github.repo' && repo) val = repo;
+    if (f.validate === 'ghUser' && val) val = normUser(val);
+    L.push('| ' + f.label + ' | ' + cell(val) + ' |');
+  }
+  L.push('');
+
+  L.push('## Apps (' + apps.length + ')', '');
+  if (!apps.length) L.push('None listed yet.', '');
+  else {
+    L.push('| App | Path | Kind | Code owner |', '|---|---|---|---|');
+    for (const a of apps) L.push('| ' + cell(a.name.trim()) + ' | apps/' + cell(a.name.trim()) + ' | ' + cell(appKinds(a).join(', ')) + ' | ' + cell(owner(a)) + ' |');
+    L.push('');
+  }
+
+  L.push('## Shared packages (' + pkgs.length + ')', '');
+  if (!pkgs.length) L.push('None listed yet.', '');
+  else {
+    L.push('| Package | Path | Code owner |', '|---|---|---|');
+    for (const p of pkgs) L.push('| ' + cell(p.name.trim()) + ' | packages/' + cell(p.name.trim()) + ' | ' + cell(owner(p)) + ' |');
+    L.push('');
+  }
+
+  const targets = [
+    ['README.md', 'Title (project name), one-line description and License. Commands: one block per app (plus blocks for packages with their own checks), named after the app; delete the unused example blocks.'],
+    ['AGENTS.md', 'Project name in Purpose; branch naming and commit convention under "Branches and pull requests".'],
+    ['Document headers in docs/*.md', 'Set Owner to the document owner and Last updated to the date you apply this review.'],
+    ['docs/GITHUB.md', 'Repository, Project and Default branch under Configuration; the App labels list (one `app:<name>` per app, plus `app:packages` and `app:repo`).'],
+    ['docs/FEATURES.md', 'Surfaces table: one row per app (S-01, S-02 …' + (appNames.length ? ': ' + appNames.map(n => '`apps/' + n + '`').join(', ') : '') + '): name, `apps/<app>` path, a short description and priority Must; add SDKs or other packages people use directly as further surfaces. Leave the users, actions, resources, journeys and features for the feature review.'],
+    ['docs/TECHNICAL.md', 'Components table: one row per app and package (and infra if used) with name, path, kind and owner. API contracts table: one row per server app and its consumers. Leave stack and hosting placeholders for the team to decide.'],
+    ['docs/DEPLOYMENT.md', '"Where each app runs": one row per app. Approval: release owner.' + (removeSections.length ? ' Remove the ' + removeSections.join(' and ') + ' section' + (removeSections.length > 1 ? 's' : '') + ' and matching checklist wording, since no listed app needs ' + (removeSections.length > 1 ? 'them' : 'it') + '.' : '')],
+    ['docs/TESTING.md', 'Strategy table: one row per app (and infra if used).'],
+    ['.github/CODEOWNERS', 'Default owner on the `*` line; one line per app and package with its code owner; owners for /infra/, docs/, AGENTS.md and .github/ (default code owner unless told otherwise); the release owner on .github/workflows/release.yml.'],
+    ['.github/workflows/ci.yml.example', 'One path filter and one job per app, named after the app; remove example jobs for apps not listed (keep the infra job only if infra/ is used); add every job to `ci-ok` needs; set the push branch to the default branch.'],
+    ['.github/workflows/release.yml.example', 'One release job per app (one per platform for mobile, one per operating system for desktop), named after the app, each with environment `release-<app>`; remove example jobs for apps not listed. Creating the environments, their secrets and required reviewers (the release owner) is a human step in GitHub settings.'],
+    ['.github/dependabot.yml.example', 'Keep only the ecosystems the listed apps use and point directories at their apps.'],
+    ['GitHub labels, milestones and ruleset (not a file)', 'A human (or an agent explicitly authorized to change GitHub settings) runs: `bash scripts/setup-github.sh --repo ' + (repo || '<owner/repo>') + ' --apps ' + (appNames.join(',') || '<apps>') + (v('github.project') ? ' --project ' + v('github.project') : '') + ' --ruleset --approvals ' + requiredApprovals(setup) + '`' + (requiredApprovals(setup) === 0 ? ' (0 approvals: one person owns everything, and GitHub does not let anyone approve their own pull requests)' : '') + '. After CI runs on pull requests, re-run with `--required-check ci-ok`. Milestones come from the docs/ROADMAP.md Milestones table; fill in its slice names first. Record here who ran it.']
+  ];
+  L.push('## Where to apply (' + targets.length + ')', '');
+  for (const [file, what] of targets) L.push('### ' + file, '', what, '', 'Resolution: pending', '');
+  return L.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+// ── markdown rendering (with source line numbers on blocks) ────
+// Every block carries data-line (0-based source line) so the read view can map a
+// paragraph, list item or table row back to its review item.
+const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+function slugify(t, used) {
+  let s = stripMd(t).toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-');
+  if (!s) s = 'section';
+  if (used[s] !== undefined) { used[s]++; s += '-' + used[s]; } else used[s] = 0;
+  return s;
+}
+function resolvePath(base, rel) {
+  const parts = base.split('/'); parts.pop();
+  for (const p of rel.split('/')) { if (p === '..') parts.pop(); else if (p && p !== '.') parts.push(p); }
+  return parts.join('/');
+}
+function linkHtml(text, url, ctx) {
+  const raw = url.replace(/&amp;/g, '&');
+  if (/^(https?:|mailto:)/i.test(raw)) return '<a href="' + esc(raw) + '" target="_blank" rel="noopener">' + text + '</a>';
+  if (raw.startsWith('#')) return '<a href="#" data-anchor="' + esc(raw.slice(1)) + '">' + text + '</a>';
+  const [p, a] = raw.split('#');
+  if (/\.(md|markdown)$/i.test(p)) return '<a href="#" data-doc="' + esc(resolvePath(ctx.docPath || '', p)) + '"' + (a ? ' data-anchor="' + esc(a) + '"' : '') + '>' + text + '</a>';
+  return '<a href="' + esc(raw) + '" target="_blank" rel="noopener">' + text + '</a>';
+}
+function inline(s, ctx) {
+  ctx = ctx || {};
+  const codes = [];
+  s = String(s).replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  s = esc(s);
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => linkHtml(t, u, ctx));
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>');
+  s = s.replace(PH_RE, '$1<mark class="ph">$2</mark>');
+  s = s.replace(/\bTBD\b/g, '<mark class="tbd">TBD</mark>');
+  s = s.replace(/\u0000(\d+)\u0000/g, (m, n) => '<code>' + esc(codes[+n]) + '</code>');
+  return s;
+}
+function renderList(lines, i, base, ctx) {
+  const first = LIST_RE.exec(lines[i]);
+  const indent = leadWs(lines[i]), ordered = /\d/.test(first[2]);
+  const startNum = ordered ? parseInt(first[2], 10) : 1;
+  let out = ordered ? '<ol' + (startNum !== 1 ? ' start="' + startNum + '"' : '') + '>' : '<ul>';
+  while (i < lines.length) {
+    const m = LIST_RE.exec(lines[i]);
+    if (!m || leadWs(lines[i]) !== indent || /\d/.test(m[2]) !== ordered) break;
+    const itemLine = i; i++;
+    const body = [m[3]], sub = [];
+    while (i < lines.length) {
+      const s = lines[i];
+      if (!s.trim()) {
+        let k = i; while (k < lines.length && !lines[k].trim()) k++;
+        if (k < lines.length && leadWs(lines[k]) > indent) { while (i < k) { sub.push(''); i++; } continue; }
+        break;
+      }
+      if (leadWs(s) > indent) { sub.push(s); i++; continue; }
+      if (!sub.length && !LIST_RE.test(s) && !/^\s*(#{1,6}\s|```|~~~|>|\||<!--)/.test(s)) { body.push(s.trim()); i++; continue; }
+      break;
+    }
+    let j = 0;
+    while (j < sub.length && sub[j].trim() && !LIST_RE.test(sub[j]) && !/^\s*(```|~~~|\||>)/.test(sub[j])) { body.push(sub[j].trim()); j++; }
+    const nestedLines = dedent(sub.slice(j));
+    let text = body.join(' '), prefix = '';
+    const cb = /^\[([ xX])\]\s+/.exec(text);
+    if (cb) { prefix = '<input type="checkbox" disabled' + (cb[1] !== ' ' ? ' checked' : '') + '> '; text = text.slice(cb[0].length); }
+    const nested = nestedLines.some(x => x.trim()) ? renderBlocks(nestedLines, base + itemLine + 1 + j, ctx) : '';
+    out += '<li class="block" data-line="' + (base + itemLine) + '">' + prefix + inline(text, ctx) + nested + '</li>';
+  }
+  return { html: out + (ordered ? '</ol>' : '</ul>'), next: i };
+}
+function renderBlocks(lines, base, ctx) {
+  let html = '', i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    if (/^\s*<!--/.test(l)) { while (i < lines.length && !/-->/.test(lines[i])) i++; i++; continue; }
+    const fm = /^\s*(`{3,}|~{3,})\s*([\w-]*)/.exec(l);
+    if (fm) {
+      const fence = fm[1], lang = fm[2].toLowerCase(), start = i; i++;
+      const buf = [];
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) { buf.push(lines[i]); i++; }
+      i++;
+      const code = esc(dedent(buf).join('\n'));
+      html += lang === 'mermaid'
+        ? '<div class="mermaid-wrap block" data-line="' + (base + start) + '"><pre class="mermaid">' + code + '</pre></div>'
+        : '<pre class="block" data-line="' + (base + start) + '"><code>' + code + '</code></pre>';
+      continue;
+    }
+    const hm = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    if (hm) {
+      const lvl = hm[1].length, t = hm[2].trim(), id = slugify(t, ctx.slugs || (ctx.slugs = {}));
+      if (ctx.toc && lvl >= 2 && lvl <= 3) ctx.toc.push({ lvl, id, text: stripMd(t) });
+      html += '<h' + lvl + ' id="' + id + '" class="block" data-line="' + (base + i) + '">' + inline(t, ctx) + '</h' + lvl + '>';
+      i++; continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { html += '<hr>'; i++; continue; }
+    if (/^\s*\|/.test(l) && isTableSeparator(lines[i + 1] || '')) {
+      const head = splitCells(l); i += 2;
+      let rows = '';
+      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+        rows += '<tr class="block" data-line="' + (base + i) + '">' + splitCells(lines[i]).map(c => '<td>' + inline(c, ctx) + '</td>').join('') + '</tr>';
+        i++;
+      }
+      html += '<div class="table-wrap"><table><thead><tr>' + head.map(h => '<th>' + inline(h, ctx) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      continue;
+    }
+    if (/^\s*>/.test(l)) {
+      const start = i, buf = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) { buf.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+      html += '<blockquote class="block" data-line="' + (base + start) + '">' + renderBlocks(buf, base + start, ctx) + '</blockquote>';
+      continue;
+    }
+    if (LIST_RE.test(l)) { const r = renderList(lines, i, base, ctx); html += r.html; i = r.next; continue; }
+    const start = i, buf = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(#{1,6}\s|```|~~~|>|<!--)/.test(lines[i]) && !LIST_RE.test(lines[i]) &&
+      !(/^\s*\|/.test(lines[i]) && isTableSeparator(lines[i + 1] || ''))) { buf.push(lines[i]); i++; }
+    if (!buf.length) { buf.push(lines[i]); i++; }
+    // Header-style lines ("Status: … | Version: …", "References: …") keep their line breaks.
+    const joiner = buf.length > 1 && buf.every(x => /^\s*[A-Z][\w ]{1,20}:\s/.test(x)) ? '<br>' : ' ';
+    html += '<p class="block' + (joiner === '<br>' ? ' meta' : '') + '" data-line="' + (base + start) + '">' + buf.map(x => inline(x, ctx)).join(joiner) + '</p>';
+  }
+  return html;
+}
+function renderMarkdown(text, ctx) {
+  ctx = Object.assign({ toc: [], slugs: {} }, ctx || {});
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  return { html: renderBlocks(lines, ctx.lineBase || 0, ctx), toc: ctx.toc };
+}
+
+
+// ── Submitting a review as a pull request ─────────────────
+// GitHub's "new file" page, prefilled. People without write access get a fork and a pull
+// request. Long reviews don't fit in a URL, so they are copied to the clipboard instead.
+// repo: "owner/name" from the project setup or .git/config.
+function reviewPrUrl(repo, branch, fileName, md) {
+  const base = 'https://github.com/' + repo + '/new/' + encodeURIComponent(branch || 'main') + '/docs/reviews?filename=' + encodeURIComponent(fileName);
+  const withValue = base + '&value=' + encodeURIComponent(md);
+  return withValue.length <= 7500 ? { url: withValue, prefilled: true } : { url: base, prefilled: false };
+}
+
+if (typeof module !== 'undefined') module.exports = { parseDoc, partitionItems, mergeBaselines, parseBaseline, orderItems, needsDecision,
+  acceptRemaining, approveAsDrafted, buildReviewMarkdown, buildSetupMarkdown, renderMarkdown, inline, detectDocType, reviewBase, reviewFileName,
+  latestReviewFile, sameReview, placeholderStates, factForPlaceholder, featureModel, featureRow, nextFeatureId, reviewPrUrl, parseGitConfig,
+  detectDefaultBranch, packedBranches, newSetup, setupStatus, hasReviewContent, DOC_TYPES };
+</script>
+
+<script id="ui">
+// ════════════════════════════════════════════════════════════════════
+// UI
+// ════════════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const STORE_PREFIX = 'project-doc-reviewer:v1:';
+const ROOT = '../';   // this page lives in tools/; documents are read relative to the project root
+const canPickDirectory = typeof window.showDirectoryPicker === 'function';   // only used to save reviews into docs/reviews/
+// Served by tools/review.mjs: documents are live and reviews save through it, in any browser.
+const serverMode = () => !!(window.DOC_BUNDLE && window.DOC_BUNDLE.server);
+const canSave = () => serverMode() || canPickDirectory;
+const SETUP_TARGET = { path: 'project-setup.md', reviewBase: 'project-setup', savedName: '' };
+
+let docs = [];                 // every bundled file: reviewable documents and saved reviews
+let groups = [];               // [{ key, label }] from the bundle
+let project = { name: '', rootName: '', docsDir: null, detected: {}, baselines: {} };
+let setup = newSetup();
+let source = { mode: 'none', generated: '' };
+let view = { name: 'home', di: -1, tab: 'read' };
+let itemIdx = 0;
+let pendingScroll = null;
+
+// ── storage (per project, in this browser) ──────────────────────
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(STORE_PREFIX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(STORE_PREFIX + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(STORE_PREFIX + k); } catch (e) {} }
+};
+let reviewOrder = LS.get('order', 'decisions');
+let theme = LS.get('theme', 'dark');
+const PALETTES = ['amber', 'fire', 'pulse', 'wave'];
+let palette = PALETTES.includes(LS.get('palette', 'amber')) ? LS.get('palette', 'amber') : 'amber';
+const docKey = doc => (project.name || 'project') + ':' + doc.path;
+const setupKey = () => (project.name || 'project') + '::setup';
+function save(doc) { if (!LS.set(docKey(doc), doc.state)) toast('Could not save progress in this browser'); }
+function saveSetup() { if (!LS.set(setupKey(), setup)) toast('Could not save progress in this browser'); }
+
+// ── loading ─────────────────────────────────────────────────────
+async function fetchLive(paths) {
+  const res = await Promise.all(paths.map(p => fetch(ROOT + encodeURI(p) + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.text() : null).catch(() => null)));
+  return res.every(t => t !== null) ? res : null;
+}
+async function loadFiles() {
+  const bundle = window.DOC_BUNDLE || null;
+  const files = bundle && Array.isArray(bundle.files) ? bundle.files.map(f => Object.assign({}, f)) : [];
+  source = { mode: files.length ? 'bundle' : 'none', generated: bundle ? bundle.generated : '' };
+  if (bundle && bundle.server) source.mode = 'server';
+  else if (files.length && /^https?:$/.test(location.protocol)) {
+    const live = await fetchLive(files.map(f => f.path));
+    if (live) { live.forEach((t, i) => { files[i].text = t; }); source.mode = 'live'; }
+  }
+  groups = bundle && Array.isArray(bundle.groups) ? bundle.groups : [{ key: 'docs', label: 'Documents' }, { key: 'reviews', label: 'Saved reviews' }];
+  const docsDir = project.docsDir;   // keep a folder granted earlier for saving
+  project = { name: (bundle && bundle.rootName) || 'project', rootName: (bundle && bundle.rootName) || '', docsDir, detected: {}, baselines: {} };
+  const git = bundle && bundle.git;
+  if (git) {
+    project.detected.repo = parseGitConfig(git.config || '');
+    const det = detectDefaultBranch({
+      originHead: git.originHead || '',
+      localBranches: [...(git.localBranches || []), ...packedBranches(git.packedRefs || '', 'refs/heads/')],
+      remoteBranches: [...(git.remoteBranches || []), ...packedBranches(git.packedRefs || '', 'refs/remotes/origin/')],
+      head: git.head || ''
+    });
+    project.detected.branch = det.branch; project.detected.branchSource = det.source;
+  }
+  const apps = ((bundle && bundle.apps) || []).filter(n => !VALIDATORS.appName(n));
+  if (apps.length) project.detected.apps = apps;
+  project.baselines = mergeBaselines(files.filter(f => f.group === 'reviews').map(f => f.text));
+
+  const keep = new Map(docs.map(d => [d.path, d]));
+  const paths = files.map(f => f.path);
+  docs = files.sort((a, b) => groupIndex(a.group) - groupIndex(b.group) || docSortKey(a.path).localeCompare(docSortKey(b.path)))
+    .map(f => makeDoc(f, paths, keep.get(f.path)));
+  loadSetup();
+  docs.forEach(d => { if (d.reviewable) applyOrder(d); });
+  renderSourceInfo();
+  if (view.di >= docs.length) view = { name: 'home', di: -1, tab: 'read' };
+  render();
+}
+function groupIndex(key) { const i = groups.findIndex(g => g.key === key); return i < 0 ? 99 : i; }
+function reloadFiles() {
+  // From disk, load the bundle script again (a <script> needs no permission).
+  const s = document.createElement('script');
+  s.src = 'docs-bundle.js?t=' + Date.now();
+  s.onload = () => { s.remove(); loadFiles().then(() => toast(source.mode === 'bundle' ? 'Bundle reloaded' : 'Files reloaded')); };
+  s.onerror = () => { s.remove(); toast('Could not read tools/docs-bundle.js. Run: node tools/build-bundle.mjs'); };
+  document.body.appendChild(s);
+}
+function makeDoc(f, paths, prev) {
+  const parsed = parseDoc(f.text);
+  const docType = detectDocType(f.path, parsed.h1, f.type);
+  const doc = { path: f.path, text: f.text, group: f.group || 'docs', docType, tc: DOC_TYPES[docType] || DOC_TYPES.general,
+    h1: parsed.h1, meta: parsed.meta, sections: parsed.sections, allItems: parsed.items, items: [], carried: [], boiler: [],
+    showAll: prev ? prev.showAll : false, state: null, stale: 0, decisionCount: 0, reviewable: docType !== 'review',
+    reviewBase: reviewBase(f.path, paths), savedName: prev ? prev.savedName : '' };
+  partition(doc);
+  loadState(doc);
+  return doc;
+}
+function partition(doc) {
+  if (!doc.reviewable) { doc.items = []; return; }
+  const r = partitionItems(doc.allItems, project.baselines[doc.path], doc.showAll);
+  doc.items = r.review; doc.carried = r.carried; doc.boiler = r.boiler;
+  if (doc.state) applyOrder(doc);
+}
+function applyOrder(doc) {
+  const r = orderItems(doc.items, reviewOrder, setup, it => doc.state && doc.state.fills[it.key]);
+  doc.items = r.items; doc.decisionCount = r.decisionCount;
+}
+// Restores saved decisions and fills, dropping any whose item text has changed since.
+function loadState(doc) {
+  const saved = LS.get(docKey(doc), null);
+  const state = { decisions: {}, added: [], verdict: '', fills: {}, asDrafted: false };
+  let stale = 0;
+  if (saved) {
+    const find = k => doc.allItems.find(i => i.key === k);
+    for (const [k, v] of Object.entries(saved.decisions || {})) { const it = find(k); if (it && it.hash === v.hash) state.decisions[k] = v; else stale++; }
+    for (const [k, v] of Object.entries(saved.fills || {})) { const it = find(k); if (it && it.hash === v.hash) state.fills[k] = v; else if (Object.values(v.values || {}).some(x => x)) stale++; }
+    state.added = Array.isArray(saved.added) ? saved.added : [];
+    state.verdict = saved.verdict || '';
+    state.asDrafted = !!saved.asDrafted;
+  }
+  doc.state = state; doc.stale = stale;
+}
+// Loads saved setup answers, then fills empty fields from what the repository reveals.
+function loadSetup() {
+  const saved = LS.get(setupKey(), null);
+  setup = newSetup();
+  if (saved) {
+    Object.assign(setup.values, saved.values || {});
+    setup.apps = (Array.isArray(saved.apps) ? saved.apps : []).map(a => ({ name: a.name || '', kinds: appKinds(a), owner: a.owner || '' }));
+    setup.packages = Array.isArray(saved.packages) ? saved.packages : [];
+    setup.sources = saved.sources || {};
+  }
+  const suggest = (key, value, src) => { if (value && !setup.values[key]) { setup.values[key] = value; setup.sources[key] = src; } };
+  suggest('github.repo', project.detected.repo, 'Detected from .git/config');
+  if (setup.sources['github.defaultBranch'] === 'Detected from .git/HEAD' && project.detected.branch && setup.values['github.defaultBranch'] !== project.detected.branch) setup.values['github.defaultBranch'] = '';
+  suggest('github.defaultBranch', project.detected.branch, project.detected.branchSource || 'Detected from .git');
+  const readme = docs.find(d => /^readme\.md$/i.test(d.path));
+  if (readme && readme.h1 && !findPlaceholders(readme.h1).length) suggest('project.name', readme.h1, 'Taken from README.md');
+  if (!setup.apps.length && project.detected.apps && project.detected.apps.length) {
+    setup.apps = project.detected.apps.map(name => ({ name, kinds: [], owner: '' }));
+    setup.sources.apps = 'Detected from apps/';
+  }
+}
+
+// ── helpers ─────────────────────────────────────────────────────
+function status(doc) {
+  const total = doc.items.length, done = doc.items.filter(it => doc.state.decisions[it.key]).length;
+  const action = Object.values(doc.state.decisions).filter(d => d.d !== 'd0').length;
+  return { total, done, action, pct: total ? Math.round(done / total * 100) : 0 };
+}
+function counts(doc) {
+  let open = 0, answered = 0, tbd = 0;
+  doc.items.forEach(it => {
+    placeholderStates(it, setup, doc.state.fills[it.key]).forEach(s => { if (s.value) answered++; else open++; });
+    tbd += it.tbd;
+  });
+  return { open, answered, tbd };
+}
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+// Element builder used by the setup form and the feature builder.
+function mk(tag, attrs, html) {
+  const e = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'class') e.className = v; else e.setAttribute(k, v); });
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+function curDoc() { return docs[view.di]; }
+function repoInfo() {
+  return { repo: parseRepo(setup.values['github.repo']) || project.detected.repo || '', branch: (setup.values['github.defaultBranch'] || '').trim() || project.detected.branch || 'main' };
+}
+function renderSourceInfo() {
+  const g = source.generated ? new Date(source.generated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  $('src-info').textContent = source.mode === 'server' ? 'Live (tools/review.mjs)' : source.mode === 'live' ? 'Live files (served over http)' : source.mode === 'bundle' ? 'docs-bundle.js · built ' + g : '';
+  $('src-info').title = source.mode === 'bundle' ? 'Opened from disk: documents come from tools/docs-bundle.js. Run "node tools/build-bundle.mjs" (or --watch) after editing, then reload. Easier: node tools/review.mjs' : source.mode === 'server' ? 'Documents are read fresh on every reload; reviews save into docs/reviews/.' : '';
+  $('brand-name').textContent = project.rootName || 'project';
+  document.title = (project.rootName ? project.rootName + ' · ' : '') + 'Doc Reviewer';
+}
+
+// ── navigation ──────────────────────────────────────────────────
+function go(name, di, tab) {
+  view.name = name;
+  if (di !== undefined) view.di = di;
+  if (tab) view.tab = tab;
+  render();
+}
+function render() {
+  renderNav();
+  if (view.name === 'doc' && curDoc()) renderDoc();
+  else if (view.name === 'export') renderExport();
+  else if (view.name === 'setup') renderSetup();
+  else renderHome();
+}
+function renderNav() {
+  const nav = $('nav'); nav.innerHTML = '';
+  const top = el('<div class="nav-top"></div>');
+  const link = (label, name) => {
+    const b = el('<button class="nav-link' + (view.name === name ? ' active' : '') + '">' + label + '</button>');
+    b.onclick = () => go(name); top.appendChild(b);
+  };
+  link('🏠 Overview', 'home');
+  const st = setupStatus(setup);
+  link('⚙️ Project setup <span class="nl-meta">' + st.done + '/' + st.total + '</span>', 'setup');
+  link('📤 Export reviews', 'export');
+  nav.appendChild(top);
+  for (const g of groups) {
+    const list = docs.map((d, i) => [d, i]).filter(([d]) => d.group === g.key);
+    if (!list.length) continue;
+    nav.appendChild(el('<div class="nav-group">' + esc(g.label) + '</div>'));
+    for (const [d, i] of list) {
+      const s = status(d);
+      const b = el('<button class="nav-doc' + (view.name === 'doc' && view.di === i ? ' active' : '') + '">' +
+        '<div class="t"><span>' + d.tc.icon + '</span><span>' + esc(d.path.split('/').pop()) + '</span></div>' +
+        (d.reviewable ? '<div class="p">' + s.done + '/' + s.total + ' decided' + (s.action ? ' · ' + s.action + ' need action' : '') + (d.state.verdict ? ' · ' + esc(d.state.verdict) : '') + '</div><div class="bar"><i style="width:' + s.pct + '%"></i></div>' : '<div class="p">' + esc(d.path) + '</div>') +
+        '</button>');
+      b.title = d.path;
+      b.onclick = () => { if (d.reviewable && view.name === 'doc' && view.tab === 'review') openReview(i); else go('doc', i, 'read'); };
+      nav.appendChild(b);
+    }
+  }
+}
+
+// ── home ────────────────────────────────────────────────────────
+function renderHome() {
+  const main = $('main'); main.innerHTML = '';
+  const wrap = el('<div class="scroll"><div class="home"></div></div>'); main.appendChild(wrap);
+  const home = wrap.firstChild;
+  home.appendChild(el('<div><h2>' + esc(project.rootName || 'project') + ': document review</h2><p class="lead">Read each document, decide on its items, fill in placeholders and add what is missing, then export one review file per document for the agent to apply (AGENTS.md, "Applying doc reviews"). Progress is saved in this browser.</p></div>'));
+  home.appendChild(el('<details class="tldr howto"><summary><span class="tldr-caret" aria-hidden="true">▸</span><span class="tldr-tag">README</span><span class="tldr-one"><b class="tldr-kicker">How it works –</b> fill in the project setup, read and review each document, then export your reviews.</span><span class="tldr-more">Show details</span></summary><div class="tldr-body howto-body"><ol>' +
+    '<li><b>Project setup</b> first: name, repository, owners, apps and conventions. These answers fill the matching placeholders in every document (they turn green).</li>' +
+    '<li><b>Read</b> a document (rendered, with contents and diagrams). Double-click any paragraph, row or list item, or use its <i>Review</i> button, to decide on it.</li>' +
+    '<li><b>Review</b> goes item by item. Keys: <span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> decide, <span class="kbd">←</span> <span class="kbd">→</span> move, <span class="kbd">A</span> add an item. "Decisions first" shows items the agent asks about, open decisions, proposed ADRs, TBDs and placeholders before the rest. In FEATURES.md, <i>+ Add item</i> builds a feature from the lists.</li>' +
+    '<li><b>Export</b> one review file per document: <i>Save</i> writes it into <code>docs/reviews/</code>, <i>Submit as pull request</i> opens GitHub with the file ready, or download it. Commit the files; an editor agent (<code>scripts/agent swarm</code>) applies open reviews and opens a pull request for you.</li>' +
+    '<li>Only what changed is shown: items accepted in a saved review and unchanged since are carried forward. <i>More options</i> on a card has <i>Review everything</i>, <i>Accept rest</i> and <i>Approve as drafted</i>.</li>' +
+    '<li>Run it with <code>node tools/review.mjs</code>: documents are read fresh on every reload and <i>Save</i> writes straight into <code>docs/reviews/</code>. Opened from disk instead, documents come from <code>tools/docs-bundle.js</code>: run <code>node tools/build-bundle.mjs</code> after editing. Which folders are included is set at the top of <code>tools/build-bundle.mjs</code>.</li></ol></div></details>'));
+  if (!docs.length) {
+    home.appendChild(el('<div class="empty">No documents loaded. From the project folder run <code>node tools/review.mjs</code> (or <code>node tools/build-bundle.mjs</code>, then press reload).</div>'));
+    return;
+  }
+  home.appendChild(el('<div class="group-title">Project setup</div>'));
+  const sg = el('<div class="cards"></div>'); sg.appendChild(setupCard()); home.appendChild(sg);
+  for (const g of groups) {
+    const list = docs.map((d, i) => [d, i]).filter(([d]) => d.group === g.key);
+    if (!list.length) continue;
+    home.appendChild(el('<div class="group-title">' + esc(g.label) + '</div>'));
+    const grid = el('<div class="cards"></div>'); home.appendChild(grid);
+    for (const [d, i] of list) grid.appendChild(docCard(d, i));
+  }
+}
+function setupCard() {
+  const s = setupStatus(setup), started = hasSetupContent(setup);
+  const card = el('<div class="card"></div>');
+  card.appendChild(el('<div class="top"><div class="ic">⚙️</div><div><div class="nm">Project setup</div><div class="ty">repo, owners, apps and conventions used across the docs and config</div></div></div>'));
+  card.appendChild(el('<div class="chips"><span class="chip">' + setup.apps.length + ' app' + (setup.apps.length !== 1 ? 's' : '') + '</span>' +
+    (s.errors ? '<span class="chip bad">' + s.errors + ' to fix</span>' : '') + (s.done === s.total ? '<span class="chip ok">complete</span>' : '') + '</div>'));
+  card.appendChild(el('<div class="row"><div class="bigbar"><i style="width:' + Math.round(s.done / s.total * 100) + '%"></i></div><span class="prog">' + s.done + '/' + s.total + '</span></div>'));
+  const acts = el('<div class="acts"></div>');
+  const b = el('<button class="btn block primary">' + (!started ? 'Fill in setup →' : s.done < s.total ? 'Continue →' : 'Edit →') + '</button>');
+  b.onclick = () => go('setup'); acts.appendChild(b); card.appendChild(acts);
+  return card;
+}
+function docCard(d, i) {
+  const s = status(d), c = counts(d);
+  const card = el('<div class="card"></div>');
+  card.appendChild(el('<div class="top"><div class="ic">' + d.tc.icon + '</div><div><div class="nm">' + esc(d.path) + '</div><div class="ty">' + esc(d.tc.label) +
+    (d.reviewable ? ' · ' + d.allItems.length + ' items' : '') + (d.meta.status ? ' · ' + esc(d.meta.status) : '') + (d.meta.version ? ' · v' + esc(d.meta.version) : '') + '</div></div></div>'));
+  if (d.reviewable) {
+    card.appendChild(el('<div class="chips">' +
+      (d.decisionCount ? '<span class="chip warn">' + d.decisionCount + ' to look at first</span>' : '') +
+      (s.action ? '<span class="chip bad">' + s.action + ' need action</span>' : '') +
+      (c.open ? '<span class="chip warn">' + c.open + ' open placeholder' + (c.open !== 1 ? 's' : '') + '</span>' : '') +
+      (c.answered ? '<span class="chip ok" title="Answered in the project setup or filled in">' + c.answered + ' answered</span>' : '') +
+      (c.tbd ? '<span class="chip bad">' + c.tbd + ' TBD</span>' : '') +
+      (d.state.added.length ? '<span class="chip add">+' + d.state.added.length + ' added</span>' : '') +
+      (d.carried.length ? '<span class="chip ok" title="Accepted earlier and unchanged">' + d.carried.length + ' unchanged</span>' : '') +
+      (d.boiler.length ? '<span class="chip" title="Header, introduction, How this file works, Approval">' + d.boiler.length + ' boilerplate</span>' : '') +
+      (d.stale ? '<span class="chip warn" title="The text changed since these answers were given">' + d.stale + ' answers cleared</span>' : '') + '</div>'));
+    card.appendChild(el('<div class="row"><div class="bigbar"><i style="width:' + s.pct + '%"></i></div><span class="prog">' + s.done + '/' + s.total + '</span></div>'));
+    const vr = el('<div class="row"><label>Verdict</label><select><option value="">Not given</option>' + VERDICTS.map(v => '<option' + (d.state.verdict === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>');
+    vr.querySelector('select').onchange = e => { d.state.verdict = e.target.value; if (e.target.value !== 'Approved') d.state.asDrafted = false; save(d); renderNav(); };
+    card.appendChild(vr);
+  }
+  // Main actions: Read and Review.
+  const acts = el('<div class="acts"></div>');
+  const block = (label, cls, fn, title) => { const b = el('<button class="btn block ' + (cls || '') + '">' + label + '</button>'); if (title) b.title = title; b.onclick = fn; acts.appendChild(b); };
+  block('Read', '', () => go('doc', i, 'read'), 'Read the document rendered, with contents');
+  if (d.reviewable && s.total) block('Review →', 'primary', () => openReview(i), s.done === 0 ? 'Start reviewing item by item' : s.done < s.total ? 'Continue where you left off (' + s.done + '/' + s.total + ' decided)' : 'Revisit your decisions');
+  card.appendChild(acts);
+  // Bulk actions are kept out of the way, under "More options".
+  if (d.reviewable) {
+    const more = el('<details class="more"><summary>More options</summary><div class="more-body"></div></details>');
+    const mb = more.querySelector('.more-body');
+    const opt = (label, hint, fn) => { const r = el('<div class="opt"><button class="btn small">' + label + '</button><span>' + hint + '</span></div>'); r.querySelector('button').onclick = fn; mb.appendChild(r); };
+    if (s.done < s.total) opt('✓ Accept rest', 'Accept the ' + (s.total - s.done) + ' undecided items without opening them.', () => {
+      if (!confirm('Accept the ' + (s.total - s.done) + ' undecided items in ' + d.path + '? Items you flagged or changed keep their decision.')) return;
+      acceptRemaining(d.items, d.state.decisions); save(d); render();
+    });
+    if (!(d.state.asDrafted && d.state.verdict === 'Approved' && s.done === s.total)) opt('Approve as drafted', 'Accept every undecided item and set the verdict to Approved.', () => {
+      const open = s.total - s.done;
+      if (!confirm('Approve ' + d.path + ' as drafted? ' + (open ? 'The ' + open + ' undecided item' + (open !== 1 ? 's are' : ' is') + ' accepted and ' : '') + 'the verdict becomes Approved. Flagged or changed items keep their decision.' + (c.open ? ' ' + c.open + ' open placeholder' + (c.open !== 1 ? 's stay' : ' stays') + ' unfilled.' : ''))) return;
+      approveAsDrafted(d.items, d.state); save(d); render();
+    });
+    if (d.carried.length || d.boiler.length || d.showAll) opt(d.showAll ? 'Only what changed' : 'Review everything', d.showAll ? 'Hide items accepted earlier and boilerplate again.' : 'Also show items accepted earlier and boilerplate.', () => { d.showAll = !d.showAll; partition(d); render(); });
+    if (mb.children.length) card.appendChild(more);
+  }
+  return card;
+}
+// Opens Review at the first undecided item.
+function openReview(i) {
+  const d = docs[i]; applyOrder(d);
+  const first = d.items.findIndex(it => !d.state.decisions[it.key]);
+  itemIdx = first > 0 ? first : 0;
+  go('doc', i, 'review');
+}
+
+// ── document view (read / review) ───────────────────────────────
+function renderDoc() {
+  const d = curDoc(), main = $('main'); main.innerHTML = '';
+  if (!d.reviewable) view.tab = 'read';
+  const s = status(d);
+  const head = el('<div class="dochead"></div>');
+  head.appendChild(el('<span style="font-size:18px">' + d.tc.icon + '</span>'));
+  head.appendChild(el('<h1 title="' + esc(d.path) + '">' + esc(d.path) + '</h1>'));
+  head.appendChild(el('<span class="badge">' + esc(d.tc.label) + '</span>'));
+  if (d.reviewable) {
+    const tabs = el('<div class="tabs"><button class="tab' + (view.tab === 'read' ? ' on' : '') + '" data-t="read">Read</button><button class="tab' + (view.tab === 'review' ? ' on' : '') + '" data-t="review">Review</button></div>');
+    tabs.querySelectorAll('.tab').forEach(b => b.onclick = () => go('doc', view.di, b.dataset.t));
+    head.appendChild(tabs);
+  }
+  head.appendChild(el('<div class="spacer"></div>'));
+  if (view.tab === 'read') {
+    head.appendChild(el('<div class="searchbox"><input class="inp" id="search" placeholder="Search this document  ( / )"><span class="prog" id="search-info"></span></div>'));
+  } else {
+    head.appendChild(el('<span class="prog" id="rev-prog">' + s.done + ' / ' + s.total + ' decided</span>'));
+    const ob = el('<button class="btn small" title="Items needing a decision first, or document order">' + (reviewOrder === 'decisions' ? 'Decisions first' : 'Document order') + '</button>');
+    ob.onclick = () => { reviewOrder = reviewOrder === 'decisions' ? 'document' : 'decisions'; LS.set('order', reviewOrder); const key = d.items[itemIdx] && d.items[itemIdx].key; applyOrder(d); itemIdx = Math.max(0, d.items.findIndex(it => it.key === key)); renderDoc(); };
+    head.appendChild(ob);
+    const ab = el('<button class="btn small">✓ Accept rest</button>'); ab.onclick = () => bulkAccept(); head.appendChild(ab);
+    const add = el('<button class="btn small">+ Add item</button>'); add.onclick = openAdd; head.appendChild(add);
+  }
+  main.appendChild(head);
+  if (view.tab === 'review') renderReview(d); else renderRead(d);
+}
+
+// Read: rendered document, contents, search, block → review mapping.
+function renderRead(d) {
+  const r = renderMarkdown(d.text, { docPath: d.path });
+  const wrap = el('<div class="read"><div class="read-main" id="read-main"><div class="md" id="read-md"></div></div><aside class="toc" id="toc"></aside></div>');
+  $('main').appendChild(wrap);
+  $('read-md').innerHTML = r.html;
+  $('toc').innerHTML = '<div class="tt">Contents</div>' + r.toc.map(t => '<a href="#" class="h' + t.lvl + '" data-anchor="' + esc(t.id) + '" title="' + esc(t.text) + '">' + esc(t.text) + '</a>').join('');
+  decorateRead(d);
+  wireLinks(wrap);
+  renderMermaid($('read-md'));
+  if (d.reviewable) {
+    const rm = $('read-main');
+    const hb = el('<button class="hover-btn" hidden>Review ▸</button>'); rm.appendChild(hb);
+    let target = null;
+    rm.addEventListener('mousemove', e => {
+      const b = e.target.closest('.block[data-line]');
+      if (!b || b === target || !$('read-md').contains(b)) return;
+      target = b;
+      const rb = b.getBoundingClientRect(), rr = rm.getBoundingClientRect();
+      hb.style.top = (rb.top - rr.top + rm.scrollTop) + 'px';
+      hb.style.left = Math.min(rb.right - rr.left - 76, rm.clientWidth - 90) + 'px';
+      hb.hidden = false;
+      const it = itemForLine(d, +b.dataset.line), dec = it && d.state.decisions[it.key];
+      hb.textContent = dec ? (d.tc.decisions.find(x => x.key === dec.d) || {}).name + ' ▸' : 'Review ▸';
+    });
+    hb.onclick = () => { if (target) openReviewAtLine(d, +target.dataset.line); };
+    $('read-md').addEventListener('dblclick', e => { const b = e.target.closest('.block[data-line]'); if (b) { window.getSelection().removeAllRanges(); openReviewAtLine(d, +b.dataset.line); } });
+  }
+  const si = $('search');
+  if (si) {
+    let hits = [], hi = -1;
+    const run = () => {
+      const q = si.value.trim().toLowerCase();
+      $('read-md').querySelectorAll('.search-hit').forEach(x => x.classList.remove('search-hit'));
+      hits = []; hi = -1;
+      if (q.length >= 2) $('read-md').querySelectorAll('p.block, li.block, tr.block, h2, h3, h4, pre.block').forEach(b => {
+        if (b.textContent.toLowerCase().includes(q) && !b.querySelector('.search-hit')) { b.classList.add('search-hit'); hits.push(b); }
+      });
+      $('search-info').textContent = q.length >= 2 ? hits.length + ' found' : '';
+      next();
+    };
+    const next = () => { if (!hits.length) return; hi = (hi + 1) % hits.length; hits[hi].scrollIntoView({ block: 'center', behavior: 'smooth' }); $('search-info').textContent = (hi + 1) + ' / ' + hits.length; };
+    si.addEventListener('input', run);
+    si.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); next(); } if (e.key === 'Escape') { si.value = ''; run(); si.blur(); } });
+  }
+  if (pendingScroll) { scrollToLine(pendingScroll.line, pendingScroll.anchor); pendingScroll = null; }
+}
+function decorateRead(d) {
+  if (!d.reviewable) return;
+  const blocks = [...$('read-md').querySelectorAll('.block[data-line]')];
+  for (const [k, dec] of Object.entries(d.state.decisions)) {
+    const it = d.allItems.find(x => x.key === k); if (!it) continue;
+    const b = blocks.find(x => +x.dataset.line === it.start) || blocks.find(x => +x.dataset.line >= it.start && +x.dataset.line <= it.end);
+    if (b) b.classList.add('dec-' + dec.d);
+  }
+}
+function wireLinks(root) {
+  root.querySelectorAll('a[data-anchor]:not([data-doc]), a[data-doc]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const target = a.dataset.doc, anchor = a.dataset.anchor;
+    if (target) {
+      const di = docs.findIndex(x => x.path.toLowerCase() === target.toLowerCase());
+      if (di < 0) { toast('Not in the bundle: ' + target); return; }
+      pendingScroll = anchor ? { anchor } : null;
+      go('doc', di, 'read');
+    } else scrollToLine(null, anchor);
+  }));
+}
+function scrollToLine(line, anchor) {
+  let t = null;
+  if (anchor) t = document.getElementById(anchor);
+  if (!t && line !== null && line !== undefined) {
+    const blocks = [...document.querySelectorAll('#read-md [data-line]')];
+    t = blocks.find(b => +b.dataset.line === line) || blocks.find(b => +b.dataset.line >= line);
+  }
+  if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1700); }
+}
+function itemForLine(d, line) {
+  return d.allItems.find(it => line >= it.start && line <= it.end) || d.allItems.find(it => it.start >= line);
+}
+function openReviewAtLine(d, line) {
+  const it = itemForLine(d, line);
+  if (!it) { toast('Nothing to review here'); return; }
+  if (!d.items.includes(it)) { d.showAll = true; partition(d); toast('Showing all items, including unchanged and boilerplate ones'); }
+  itemIdx = Math.max(0, d.items.indexOf(it));
+  go('doc', view.di, 'review');
+}
+
+// Mermaid diagrams: loaded on demand from a CDN; shown as code when offline.
+let mermaidPromise = null;
+function ensureMermaid() {
+  if (window.mermaid) return Promise.resolve(true);
+  if (!mermaidPromise) mermaidPromise = new Promise(res => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
+    s.onload = () => res(true); s.onerror = () => res(false);
+    document.head.appendChild(s);
+  });
+  return mermaidPromise;
+}
+// Each diagram is rendered on its own: one with a syntax error falls back to its source text.
+async function renderMermaid(root) {
+  const nodes = [...root.querySelectorAll('pre.mermaid:not(.failed):not([data-processed])')];
+  if (!nodes.length) return;
+  if (!(await ensureMermaid())) { nodes.forEach(n => { n.classList.add('failed'); n.title = 'Diagram shown as text (Mermaid could not be loaded offline)'; }); return; }
+  const dk = theme === 'dark';
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent-fill').trim() || '#fab814';
+  window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: {
+    fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: '13px', darkMode: dk,
+    background: 'transparent', primaryColor: dk ? '#1b1914' : '#fffdf7', primaryTextColor: dk ? '#f5efe0' : '#0e0d0d',
+    primaryBorderColor: accent, secondaryColor: dk ? '#2b220c' : '#fdecbf', tertiaryColor: dk ? '#12110e' : '#fbf1d9',
+    lineColor: dk ? '#9a917c' : '#6b6457', textColor: dk ? '#d4cbb6' : '#3b3d42',
+    clusterBkg: dk ? '#12110e' : '#fbf1d9', clusterBorder: dk ? '#463e2b' : '#d9c08a',
+    edgeLabelBackground: dk ? '#12110e' : '#fffdf7', noteBkgColor: dk ? '#2b220c' : '#fdecbf', noteBorderColor: accent } });
+  for (const n of nodes) {
+    const src = n.textContent;
+    try { await window.mermaid.parse(src); await window.mermaid.run({ nodes: [n] }); }
+    catch (e) {
+      n.removeAttribute('data-processed'); n.textContent = src; n.classList.add('failed');
+      n.title = 'Diagram shown as text. Mermaid error: ' + String(e && (e.message || e.str) || e).slice(0, 300);
+    }
+  }
+}
+
+// Review: item by item.
+function renderReview(d) {
+  if (!d.items.length) {
+    $('main').appendChild(el('<div class="empty">Nothing to review here' + (d.carried.length || d.boiler.length ? ': every item is unchanged since an earlier accepted review or is boilerplate. Use "Review everything" under More options on the overview card to see them.' : '.') + '</div>'));
+    return;
+  }
+  if (itemIdx >= d.items.length) itemIdx = 0;
+  $('main').appendChild(el('<div class="review"><div class="items" id="items"></div><div class="stage" id="stage"></div></div>'));
+  renderItemList(d);
+  renderItem(d);
+}
+function itemHasOpen(d, it) { return placeholderStates(it, setup, d.state.fills[it.key]).some(s => !s.value); }
+function renderItemList(d) {
+  const box = $('items'); box.innerHTML = '';
+  let last = null;
+  const nFirst = reviewOrder === 'decisions' ? d.decisionCount : 0;
+  d.items.forEach((it, idx) => {
+    if (idx === 0 && nFirst) { box.appendChild(el('<div class="sec"><span title="Items the agent asks about, open decisions, proposed ADRs, TBDs and open placeholders">Look at first (' + nFirst + ')</span></div>')); last = undefined; }
+    if (idx === nFirst && nFirst) last = null;
+    if (idx >= nFirst && it.section !== last) {
+      const sec = el('<div class="sec"><span title="' + esc(it.section) + '">' + esc(it.section || 'Top') + '</span><button title="Accept the undecided items in this section">✓ All</button></div>');
+      const name = it.section;
+      sec.querySelector('button').onclick = e => { e.stopPropagation(); bulkAccept(name); };
+      box.appendChild(sec); last = it.section;
+    }
+    const dec = d.state.decisions[it.key];
+    const row = el('<div class="it' + (idx === itemIdx ? ' on' : '') + (dec ? ' ' + dec.d : '') + '" id="it-' + idx + '"><span class="dot"></span><span class="lbl">' +
+      (it.id ? '<span class="id">' + esc(it.id) + '</span>' : '') + esc(it.title) + '</span><span class="ph"' + (itemHasOpen(d, it) ? '' : ' hidden') + '>{…}</span></div>');
+    row.onclick = () => { itemIdx = idx; renderItem(d); };
+    box.appendChild(row);
+  });
+  if (d.state.added.length) {
+    box.appendChild(el('<div class="sec"><span>+ Added (' + d.state.added.length + ')</span></div>'));
+    d.state.added.forEach(a => { const r = el('<div class="it"><span class="dot" style="background:var(--d3);border-color:var(--d3)"></span><span class="lbl">' + esc(a.struct ? a.struct.pid + ' ' : '') + esc(a.title) + '</span></div>'); r.onclick = openAdd; box.appendChild(r); });
+  }
+}
+function refreshItemList(d) {
+  d.items.forEach((it, idx) => {
+    const r = $('it-' + idx); if (!r) return;
+    const dec = d.state.decisions[it.key];
+    r.className = 'it' + (idx === itemIdx ? ' on' : '') + (dec ? ' ' + dec.d : '');
+    const ph = r.querySelector('.ph'); if (ph) ph.hidden = !itemHasOpen(d, it);
+  });
+  const s = status(d);
+  if ($('rev-prog')) $('rev-prog').textContent = s.done + ' / ' + s.total + ' decided';
+}
+// Marks placeholders in a rendered item: answered in setup or filled in (green), or open.
+// Matched by text, since placeholders inside code spans are rendered as code, not marked.
+function markPlaceholders(root, states) {
+  const used = new Set();
+  root.querySelectorAll('mark.ph').forEach(m => {
+    const s = states.find(x => !used.has(x) && x.token === m.textContent); if (!s) return;
+    used.add(s);
+    m.classList.toggle('ok', !!s.value);
+    m.title = s.source === 'setup' ? 'Answered in project setup: ' + s.value : s.source === 'fill' ? 'Filled in: ' + s.value : s.fact ? 'Open: answer it in the project setup' : 'Unfilled placeholder';
+  });
+}
+function renderItem(d) {
+  const it = d.items[itemIdx]; if (!it) return;
+  refreshItemList(d);
+  const r = $('it-' + itemIdx); if (r) r.scrollIntoView({ block: 'nearest' });
+  const stage = $('stage'); stage.innerHTML = '';
+  const fills = d.state.fills[it.key];
+  const states = placeholderStates(it, setup, fills);
+  const card = el('<div class="itemcard"></div>');
+  card.appendChild(el('<div class="ic-head"><span class="ic-badge">' + esc(it.id || KIND_LABELS[it.kind] || 'ITEM') + '</span><div style="flex:1;min-width:0"><div class="ic-sec">' + esc(it.section || '') + '</div><div class="ic-title">' + esc(it.title) + '</div></div>' +
+    '<button class="btn small ghost" id="open-in-doc" title="Show this item in the rendered document">Show in document ↗</button></div>'));
+  let body;
+  if (it.kind === 'row' && it.headers.length) {
+    body = el('<div class="ic-body"><div class="kv">' + it.headers.map((h, k) => '<div class="k">' + inline(h || 'Column ' + (k + 1)) + '</div><div class="v">' + (inline(it.cells[k] || '', { docPath: d.path }) || '—') + '</div>').join('') + '</div></div>');
+  } else {
+    body = el('<div class="ic-body md"></div>');
+    body.innerHTML = renderMarkdown(it.content, { docPath: d.path, lineBase: it.start }).html || '<p>(No detail)</p>';
+  }
+  markPlaceholders(body, states);
+  card.appendChild(body);
+  const metaRow = el('<div class="ic-meta chips"></div>');
+  const drawChips = st => {
+    const chips = ['<span class="chip">line ' + it.line + '</span>'];
+    if (it.focus) chips.push('<span class="chip warn">The agent asks you to look at this</span>');
+    if (needsDecision(it, setup, d.state.fills[it.key]) && !it.focus) chips.push('<span class="chip warn">Needs a decision</span>');
+    const open = st.filter(s => !s.value).length, fromSetup = st.filter(s => s.source === 'setup').length, filled = st.filter(s => s.source === 'fill').length;
+    const answerable = st.filter(s => s.fact && !s.value).length;
+    if (open) chips.push('<span class="chip warn">' + open + ' open placeholder' + (open !== 1 ? 's' : '') + '</span>');
+    if (fromSetup) chips.push('<span class="chip ok">' + fromSetup + ' answered in setup</span>');
+    if (filled) chips.push('<span class="chip ok">' + filled + ' filled in</span>');
+    if (answerable) chips.push('<span class="chip">' + answerable + ' answerable in project setup</span>');
+    if (it.tbd) chips.push('<span class="chip bad">' + it.tbd + ' TBD</span>');
+    if (it.checked !== undefined) chips.push('<span class="chip">' + (it.checked ? 'Checklist: ticked' : 'Checklist: unticked') + '</span>');
+    metaRow.innerHTML = chips.join('');
+  };
+  drawChips(states);
+  card.appendChild(metaRow);
+  // Fill-in values for short placeholders that the project setup doesn't answer.
+  const fillable = states.filter(s => !s.fact && isShortPlaceholder(s.token));
+  if (fillable.length) {
+    const box = el('<div class="fill"><div style="font-size:12px;font-weight:700;margin-bottom:4px">Fill in placeholders</div></div>');
+    for (const s of fillable) {
+      const row = el('<div class="fr"><label>' + (s.col ? esc(s.col) + ': ' : '') + '<code>' + esc(s.token) + '</code></label><input class="inp" placeholder="Value"></div>');
+      const inp = row.querySelector('input');
+      inp.value = (fills && fills.values && fills.values[s.i]) || '';
+      inp.oninput = () => {
+        const f = d.state.fills[it.key] || (d.state.fills[it.key] = { hash: it.hash, values: {} });
+        f.hash = it.hash;
+        if (inp.value.trim()) f.values[s.i] = inp.value; else delete f.values[s.i];
+        if (!Object.keys(f.values).length) delete d.state.fills[it.key];
+        save(d);
+        const now = placeholderStates(it, setup, d.state.fills[it.key]);
+        markPlaceholders(body, now); drawChips(now); refreshItemList(d);
+      };
+      box.appendChild(row);
+    }
+    card.appendChild(box);
+  }
+  const dec = d.state.decisions[it.key];
+  const row = el('<div class="decide"></div>');
+  d.tc.decisions.forEach((x, k) => {
+    const b = el('<button class="dbtn ' + x.key + (dec && dec.d === x.key ? ' sel' : '') + '" title="Shortcut: ' + (k + 1) + '">' + esc(x.label) + '</button>');
+    b.onclick = () => decide(d, x);
+    row.appendChild(b);
+  });
+  card.appendChild(row);
+  const decCfg = dec && d.tc.decisions.find(x => x.key === dec.d);
+  if (decCfg && decCfg.expandNote) card.appendChild(notesPanel(d, decCfg, dec));
+  card.appendChild(el('<div class="navrow"><button class="btn" id="prev">← Back</button><span class="ctr">' + (itemIdx + 1) + ' of ' + d.items.length + '</span><button class="btn primary" id="next">' + (itemIdx === d.items.length - 1 ? 'Finish ✓' : 'Next →') + '</button></div>'));
+  stage.appendChild(card);
+  stage.appendChild(el('<div class="hint"><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> decide · <span class="kbd">←</span> <span class="kbd">→</span> move · <span class="kbd">A</span> add an item · Decisions and notes save automatically</div>'));
+  $('prev').disabled = itemIdx === 0;
+  $('prev').onclick = () => { if (itemIdx > 0) { itemIdx--; renderItem(d); } };
+  $('next').onclick = () => nextItem(d);
+  $('open-in-doc').onclick = () => { pendingScroll = { line: it.start }; go('doc', view.di, 'read'); };
+  wireLinks(card);
+  renderMermaid(body);
+  stage.scrollTop = 0;
+}
+function notesPanel(d, cfg, dec) {
+  const p = el('<div class="notes"><label>' + esc(cfg.expandNote) + '</label><textarea class="inp" rows="3"></textarea>' + (cfg.expandExtra ? '<label>' + esc(cfg.expandExtra) + '</label><textarea class="inp" rows="2"></textarea>' : '') + '</div>');
+  const [a, b] = p.querySelectorAll('textarea');
+  a.value = dec.note || ''; a.oninput = () => { dec.note = a.value; save(d); };
+  if (b) { b.value = dec.extra || ''; b.oninput = () => { dec.extra = b.value; save(d); }; }
+  return p;
+}
+function decide(d, x) {
+  const it = d.items[itemIdx], prev = d.state.decisions[it.key];
+  const keep = prev && prev.d === x.key;
+  d.state.decisions[it.key] = { d: x.key, note: keep ? prev.note : '', extra: keep ? prev.extra : '', hash: it.hash };
+  save(d);
+  renderNav();
+  if (x.expandNote) { renderItem(d); setTimeout(() => { const t = document.querySelector('.notes textarea'); if (t) t.focus(); }, 30); }
+  else setTimeout(() => nextItem(d), 150);
+}
+function nextItem(d) {
+  if (itemIdx < d.items.length - 1) { itemIdx++; renderItem(d); }
+  else { toast('End of document'); go('home'); }
+}
+// Accepts the undecided items of the open document (or one section of it). The whole
+// document asks for confirmation; a section doesn't, since each item can still be changed.
+function bulkAccept(section) {
+  const d = curDoc();
+  const open = d.items.filter(it => !d.state.decisions[it.key] && (section === undefined || it.section === section)).length;
+  if (!open) return;
+  if (section === undefined && !confirm('Accept the ' + open + ' undecided items? Flagged or changed items keep their decision.')) return;
+  acceptRemaining(d.items, d.state.decisions, section);
+  save(d);
+  const nx = d.items.findIndex(it => !d.state.decisions[it.key]);
+  if (nx >= 0) itemIdx = nx;
+  renderNav(); renderDoc();
+}
+
+// ── adding items (and, in FEATURES.md, the feature builder) ───────
+const fb = { mode: 'build', values: null, newFor: null, newValues: {}, error: '' };
+function newFeatureValues() { return { user: '', action: '', resource: '', scope: '', surfaces: [], outcome: '', priority: 'Must', dependsOn: [], journey: '', status: 'approved' }; }
+
+function openAdd() {
+  const d = curDoc(); if (!d || !d.reviewable) return;
+  const features = isFeaturesDoc(d);
+  const sections = [...d.sections];
+  d.state.added.forEach(a => { if (a.section && !sections.includes(a.section)) sections.push(a.section); });
+  const ov = el('<div class="overlay"><div class="modal' + (features ? ' wide' : '') + '"><h3>Add to ' + esc(d.path) + '<button class="btn small ghost" id="add-close">×</button></h3><div class="body">' +
+    (features ? '<div class="mode" role="tablist" aria-label="How to add"><button data-mode="build" role="tab">Build from lists</button><button data-mode="describe" role="tab">Describe in words</button></div>' : '') +
+    '<div id="feature-builder" class="fbuild" hidden></div>' +
+    '<div id="generic-add" class="gadd">' +
+    '<label>Section</label><div class="catrow"><select class="inp" id="add-sec">' + sections.map(s => '<option>' + esc(s) + '</option>').join('') + '<option value="">(let the editor decide)</option><option value="__new">New section…</option></select></div>' +
+    '<input class="inp" id="add-newsec" placeholder="New section name" hidden>' +
+    '<label id="add-label">' + esc(d.tc.addLabel || 'New item') + '</label><textarea class="inp" id="add-text" rows="3" placeholder="The new requirement, risk, question or change"></textarea>' +
+    '<label>Details (optional)</label><textarea class="inp" id="add-details" rows="3" placeholder="Context, acceptance criteria, links"></textarea></div>' +
+    '<div><button class="btn primary" id="add-go">+ Add item</button></div></div><div class="added" id="add-list"></div></div></div>');
+  document.body.appendChild(ov);
+  const cur = d.items[itemIdx] && d.items[itemIdx].section;
+  if (features && sections.includes('Features')) $('add-sec').value = 'Features';
+  else if (cur && sections.includes(cur)) $('add-sec').value = cur;
+  $('add-sec').onchange = () => { $('add-newsec').hidden = $('add-sec').value !== '__new'; if (!$('add-newsec').hidden) $('add-newsec').focus(); };
+  const close = () => { ov.remove(); if (view.name === 'doc' && view.tab === 'review') renderItemList(d); renderNav(); };
+  $('add-close').onclick = close;
+  ov.onclick = e => { if (e.target === ov) close(); };
+  if (features) {
+    fb.values = newFeatureValues(); fb.newFor = null; fb.error = '';
+    ov.querySelectorAll('.mode button').forEach(b => b.onclick = () => setAddMode(b.dataset.mode));
+    setAddMode(fb.mode);
+  } else setTimeout(() => $('add-text').focus(), 30);
+  $('add-go').onclick = () => {
+    if (features && fb.mode === 'build') { submitFeature(); return; }
+    const t = $('add-text').value.trim(); if (!t) { $('add-text').focus(); return; }
+    let section = $('add-sec').value;
+    if (section === '__new') { section = $('add-newsec').value.trim(); if (!section) { $('add-newsec').focus(); return; } }
+    const item = { id: Date.now(), section, title: t, details: $('add-details').value.trim() };
+    if (features && section === 'Features') item.described = true;
+    d.state.added.push(item);
+    save(d); $('add-text').value = ''; $('add-details').value = ''; renderAddedList(); toast('Added');
+  };
+  renderAddedList();
+}
+function setAddMode(mode) {
+  fb.mode = mode;
+  document.querySelectorAll('.modal .mode button').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  const build = mode === 'build';
+  $('feature-builder').hidden = !build; $('generic-add').hidden = build;
+  $('add-go').textContent = build ? '+ Add feature' : '+ Add described feature';
+  $('add-label').textContent = build ? 'New feature' : 'Describe the feature (who does what, where, and what they see when it works)';
+  if (build) renderFeatureBuilder(); else setTimeout(() => $('add-text').focus(), 30);
+}
+function renderAddedList() {
+  const d = curDoc(), box = $('add-list'); if (!box) return;
+  box.innerHTML = d.state.added.length ? '<div style="font-size:12px;font-weight:700;margin-bottom:4px">Added (' + d.state.added.length + ')</div>' : '';
+  d.state.added.forEach(a => {
+    const kind = a.struct ? a.struct.pid + ' · ' + a.section : a.described ? a.section + ' · described in words' : (a.section || '(any section)');
+    const r = el('<div class="a"><div><b>' + esc(a.title) + '</b><div style="color:var(--muted);font-size:12px">' + esc(kind) + (a.details ? ' · ' + esc(truncate(a.details, 80)) : '') + '</div></div><button class="btn small">Remove</button></div>');
+    r.querySelector('button').onclick = () => {
+      // An added list item that an added feature refers to stays until that feature is removed.
+      if (a.struct) {
+        const users = d.state.added.filter(x => x !== a && x.struct && (x.struct.row.match(FEATURE_ID_RE) || []).includes(a.struct.pid));
+        if (users.length) { alert(a.struct.pid + ' is used by ' + users.map(x => x.struct.pid).join(', ') + '. Remove those first.'); return; }
+      }
+      d.state.added = d.state.added.filter(x => x !== a);
+      save(d); renderAddedList();
+      if (isFeaturesDoc(d) && fb.mode === 'build' && $('feature-builder') && !$('feature-builder').hidden) renderFeatureBuilder();
+    };
+    box.appendChild(r);
+  });
+}
+function currentFeatureModel() { const d = curDoc(); return featureModel(d.text, d.state.added); }
+function optionList(sel, rows, labelOf, value, blank) {
+  sel.innerHTML = '';
+  if (blank !== undefined) { const o = mk('option', { value: '' }); o.textContent = blank; sel.appendChild(o); }
+  rows.forEach(r => { const o = mk('option', { value: r.ID }); o.textContent = r.ID + ' ' + labelOf(r) + (r.pending ? ' (new)' : ''); sel.appendChild(o); });
+  sel.value = value || '';
+}
+// A dropdown for one list, with "+ New" opening an inline form that adds a list item.
+function listPicker(model, key, field, label, opts) {
+  const cfg = FEATURE_LISTS.find(c => c.key === key);
+  const wrap = mk('div', { class: 'fb-field' });
+  const lab = mk('label', { for: 'fb-' + field }); lab.textContent = label; wrap.appendChild(lab);
+  const row = mk('div', { class: 'catrow' });
+  const sel = mk('select', { class: 'inp', id: 'fb-' + field });
+  optionList(sel, model[key], r => r[cfg.label], fb.values[field], opts && opts.blank !== undefined ? opts.blank : 'Choose a ' + cfg.noun + '…');
+  sel.addEventListener('change', () => { fb.values[field] = sel.value; updateFeaturePreview(); });
+  row.appendChild(sel);
+  const nb = mk('button', { type: 'button', class: 'btn small ghost' }); nb.textContent = '+ New';
+  nb.addEventListener('click', () => { fb.newFor = fb.newFor && fb.newFor.field === field ? null : { key, field }; fb.newValues = {}; renderFeatureBuilder(); });
+  row.appendChild(nb); wrap.appendChild(row);
+  if (fb.newFor && fb.newFor.field === field) wrap.appendChild(newListItemForm(model, cfg));
+  return wrap;
+}
+function newListItemForm(model, cfg) {
+  const box = mk('div', { class: 'fb-new' });
+  const id = nextFeatureId(cfg.prefix, model[cfg.key]);
+  const h = mk('label'); h.textContent = 'New ' + cfg.noun + ' ' + id; box.appendChild(h);
+  let first = null;
+  cfg.cols.filter(c => !c.auto).forEach(c => {
+    let input;
+    if (c.options || c.list) {
+      input = mk('select', { class: 'inp', 'aria-label': c.name });
+      if (c.list) optionList(input, model[c.list], r => r.Name, fb.newValues[c.name], c.name + '…');
+      else { c.options.forEach(v => { const o = mk('option', { value: v }); o.textContent = v; input.appendChild(o); }); input.value = fb.newValues[c.name] || c.options[0]; }
+      fb.newValues[c.name] = input.value;
+      input.addEventListener('change', () => { fb.newValues[c.name] = input.value; });
+    } else {
+      input = mk('input', { class: 'inp', 'aria-label': c.name, placeholder: c.name + (c.required ? '' : ' (optional)') + (c.hint ? ' — ' + c.hint : '') });
+      input.value = fb.newValues[c.name] || '';
+      input.addEventListener('input', () => { fb.newValues[c.name] = input.value; });
+    }
+    if (!first) first = input;
+    box.appendChild(input);
+  });
+  const err = mk('div', { class: 'fb-error' }); box.appendChild(err);
+  const actions = mk('div', { class: 'fb-actions' });
+  const cancel = mk('button', { type: 'button', class: 'btn small' }); cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', () => { fb.newFor = null; renderFeatureBuilder(); });
+  const ok = mk('button', { type: 'button', class: 'btn small primary' }); ok.textContent = 'Add ' + cfg.noun;
+  ok.addEventListener('click', () => {
+    const missing = cfg.cols.filter(c => c.required && !String(fb.newValues[c.name] || '').trim());
+    if (missing.length) { err.textContent = missing.map(c => c.name).join(', ') + ' is required.'; return; }
+    const values = {};
+    cfg.cols.forEach(c => { values[c.name] = c.list ? (fb.newValues[c.name] ? listRef(model, c.list, fb.newValues[c.name]) : '') : String(fb.newValues[c.name] || '').trim(); });
+    const d = curDoc();
+    d.state.added.push({ id: Date.now(), section: cfg.heading, title: 'New ' + cfg.noun + ': ' + values[cfg.label],
+      struct: { type: 'list', list: cfg.key, pid: id, values, row: listRow(cfg, id, values) } });
+    save(d);
+    if (cfg.key === 'surfaces') fb.values.surfaces = fb.values.surfaces.concat(id);
+    else fb.values[fb.newFor.field] = id;
+    fb.newFor = null;
+    renderAddedList(); renderFeatureBuilder();
+  });
+  actions.append(cancel, ok); box.appendChild(actions);
+  setTimeout(() => first && first.focus(), 30);
+  return box;
+}
+function renderFeatureBuilder() {
+  const box = $('feature-builder'); if (!box) return;
+  box.innerHTML = '';
+  const model = currentFeatureModel(), v = fb.values;
+  const has = (key, id) => model[key].some(r => r.ID === id);
+  [['user', 'users'], ['action', 'actions'], ['resource', 'resources'], ['journey', 'journeys']].forEach(([f, k]) => { if (v[f] && !has(k, v[f])) v[f] = ''; });
+  v.surfaces = v.surfaces.filter(id => has('surfaces', id));
+  v.dependsOn = v.dependsOn.filter(id => has('features', id));
+  box.appendChild(mk('div', { class: 'fb-preview', id: 'fb-preview', 'aria-live': 'polite' }));
+  box.appendChild(listPicker(model, 'users', 'user', 'User'));
+  box.appendChild(listPicker(model, 'actions', 'action', 'Action'));
+  box.appendChild(listPicker(model, 'resources', 'resource', 'Resource'));
+  const scope = mk('div', { class: 'fb-field' }, '<label for="fb-scope">Scope (optional)</label>');
+  const si = mk('input', { class: 'inp', id: 'fb-scope', placeholder: 'e.g. own projects only' }); si.value = v.scope;
+  si.addEventListener('input', () => { v.scope = si.value; updateFeaturePreview(); });
+  scope.appendChild(si); box.appendChild(scope);
+  // Surfaces: one or more, as chips.
+  const sf = mk('div', { class: 'fb-field' }, '<label>Surfaces (one or more)</label>');
+  const row = mk('div', { class: 'catrow' });
+  const chips = mk('div', { class: 'kchips', role: 'group', 'aria-label': 'Surfaces' });
+  model.surfaces.forEach(s => {
+    const on = v.surfaces.includes(s.ID);
+    const lab = mk('label', { class: 'kchip' + (on ? ' on' : '') });
+    const cb = mk('input', { type: 'checkbox' }); cb.checked = on;
+    cb.addEventListener('change', () => { v.surfaces = cb.checked ? v.surfaces.concat(s.ID) : v.surfaces.filter(x => x !== s.ID); lab.classList.toggle('on', cb.checked); updateFeaturePreview(); });
+    lab.append(cb, document.createTextNode(s.ID + ' ' + s.Name + (s.pending ? ' (new)' : '')));
+    chips.appendChild(lab);
+  });
+  if (!model.surfaces.length) chips.appendChild(mk('span', { class: 'fb-hint' }, 'No surfaces yet: add one with + New.'));
+  row.appendChild(chips);
+  const nb = mk('button', { type: 'button', class: 'btn small ghost' }); nb.textContent = '+ New';
+  nb.addEventListener('click', () => { fb.newFor = fb.newFor && fb.newFor.field === 'surfaces' ? null : { key: 'surfaces', field: 'surfaces' }; fb.newValues = {}; renderFeatureBuilder(); });
+  row.appendChild(nb); sf.appendChild(row);
+  if (fb.newFor && fb.newFor.field === 'surfaces') sf.appendChild(newListItemForm(model, FEATURE_LISTS.find(c => c.key === 'surfaces')));
+  box.appendChild(sf);
+  const out = mk('div', { class: 'fb-field' }, '<label for="fb-outcome">Outcome</label>');
+  const oi = mk('textarea', { class: 'inp', id: 'fb-outcome', rows: '2', placeholder: 'What the user sees when it worked. This becomes the acceptance criterion.' }); oi.value = v.outcome;
+  oi.addEventListener('input', () => { v.outcome = oi.value; });
+  out.appendChild(oi); box.appendChild(out);
+  const grid = mk('div', { class: 'fb-grid' });
+  [['priority', 'Priority', FEATURE_PRIORITIES], ['status', 'Status', FEATURE_STATUSES]].forEach(([field, label, options]) => {
+    const f = mk('div', { class: 'fb-field' }, '<label for="fb-' + field + '">' + label + '</label>');
+    const s = mk('select', { class: 'inp', id: 'fb-' + field });
+    options.forEach(o => { const op = mk('option', { value: o }); op.textContent = o; s.appendChild(op); });
+    s.value = v[field]; s.addEventListener('change', () => { v[field] = s.value; });
+    f.appendChild(s); grid.appendChild(f);
+  });
+  box.appendChild(grid);
+  box.appendChild(listPicker(model, 'journeys', 'journey', 'Journey', { blank: 'No journey' }));
+  const dep = mk('div', { class: 'fb-field' }, '<label for="fb-depends">Depends on (optional)</label>');
+  const ds = mk('select', { class: 'inp', id: 'fb-depends', multiple: '' });
+  model.features.forEach(f => {
+    const o = mk('option', { value: f.ID }); o.selected = v.dependsOn.includes(f.ID);
+    o.textContent = f.ID + ' ' + (f.pending ? featureSentence(model, f) + ' (new)' : [f.User, f.Action, f.Resource].map(x => String(x || '').replace(/^\S+\s/, '')).join(' '));
+    ds.appendChild(o);
+  });
+  ds.addEventListener('change', () => { v.dependsOn = [...ds.selectedOptions].map(o => o.value); });
+  dep.appendChild(ds);
+  dep.appendChild(mk('div', { class: 'fb-hint' }, 'Ctrl-click (Cmd-click on a Mac) to pick more than one.'));
+  box.appendChild(dep);
+  const err = mk('div', { class: 'fb-error', id: 'fb-error' }); err.textContent = fb.error; box.appendChild(err);
+  updateFeaturePreview();
+}
+function updateFeaturePreview() {
+  const p = $('fb-preview'); if (!p) return;
+  const model = currentFeatureModel(), v = fb.values;
+  p.innerHTML = '<span class="fid">' + esc(nextFeatureId('FT', model.features)) + '</span>' + (v.user || v.action || v.resource ? esc(featureSentence(model, v)) : '<span class="fb-hint">Pick a user, an action and a resource.</span>');
+}
+function submitFeature() {
+  const d = curDoc(), model = currentFeatureModel(), v = fb.values;
+  const missing = [['user', 'a user'], ['action', 'an action'], ['resource', 'a resource']].filter(([k]) => !v[k]).map(([, n]) => n);
+  if (!v.surfaces.length) missing.push('at least one surface');
+  if (!v.outcome.trim()) missing.push('an outcome');
+  if (missing.length) { fb.error = 'Add ' + missing.join(', ') + '.'; $('fb-error').textContent = fb.error; return; }
+  const id = nextFeatureId('FT', model.features);
+  const values = Object.assign({}, v, { scope: v.scope.trim(), outcome: v.outcome.trim() });
+  d.state.added.push({ id: Date.now(), section: 'Features', title: featureSentence(model, values), struct: { type: 'feature', pid: id, values, row: featureRow(model, id, values) } });
+  save(d);
+  fb.values = newFeatureValues(); fb.error = '';
+  renderAddedList(); renderFeatureBuilder(); toast('Added ' + id);
+}
+
+// ── project setup ───────────────────────────────────────────────
+function renderSetup() {
+  const main = $('main'); main.innerHTML = '';
+  const wrap = el('<div class="scroll"><div class="setup"></div></div>'); main.appendChild(wrap);
+  const form = wrap.firstChild;
+  form.appendChild(el('<div><h2 class="vh">Project setup</h2><p class="lead">These facts appear in many files, including some this tool does not show (CODEOWNERS, CI, Dependabot, the GitHub setup script). They answer matching placeholders in every document. Export creates <code>docs/reviews/&lt;date&gt;-project-setup.md</code>, which the agent applies everywhere. Answers save as you type. <span class="prog" id="setup-prog"></span></p></div>'));
+  for (const g of SETUP_GROUPS) {
+    const sec = mk('div', { class: 'ssec' });
+    sec.appendChild(mk('h3', {}, esc(g.title)));
+    sec.appendChild(mk('p', { class: 'shint' }, esc(g.hint)));
+    const grid = mk('div', { class: 'sgrid' });
+    for (const f of g.fields) grid.appendChild(renderSetupField(f));
+    sec.appendChild(grid);
+    form.appendChild(sec);
+  }
+  form.appendChild(renderListSection('apps'));
+  form.appendChild(renderListSection('packages'));
+  updateSetupProgress();
+}
+function updateSetupProgress() {
+  const s = setupStatus(setup);
+  if ($('setup-prog')) $('setup-prog').textContent = s.done + ' / ' + s.total + ' required' + (s.errors ? ' · ' + s.errors + ' to fix' : '');
+  renderNav();
+}
+function renderSetupField(f) {
+  const wrap = mk('div', { class: 'sfield' + (f.full ? ' full' : '') });
+  const id = 'setup-' + f.key.replace('.', '-');
+  wrap.appendChild(mk('label', { for: id }, esc(f.label) + (f.required ? ' <span class="req">*</span>' : '')));
+  const input = mk('input', { class: 'inp', id, placeholder: f.type === 'license' ? 'Choose or type' : f.placeholder || '' });
+  if (f.type === 'license') {
+    input.setAttribute('list', 'license-options');
+    if (!$('license-options')) { const dl = mk('datalist', { id: 'license-options' }); LICENSES.forEach(l => dl.appendChild(mk('option', { value: l }))); document.body.appendChild(dl); }
+  }
+  input.value = setup.values[f.key] || '';
+  const err = mk('div', { class: 'ferr' });
+  const src = mk('div', { class: 'fsrc' }, setup.sources[f.key] ? esc(setup.sources[f.key]) : '');
+  const validate = show => {
+    const e = fieldError(f, input.value);
+    const visible = show && e && !(e === 'Required' && !input.value);
+    err.textContent = visible ? e : '';
+    input.classList.toggle('invalid', !!visible);
+  };
+  input.addEventListener('input', () => { setup.values[f.key] = input.value; delete setup.sources[f.key]; src.textContent = ''; saveSetup(); validate(false); updateSetupProgress(); });
+  input.addEventListener('blur', () => validate(true));
+  validate(true);
+  wrap.append(input, err, src);
+  return wrap;
+}
+function renderListSection(kind) {
+  const isApps = kind === 'apps';
+  const sec = mk('div', { class: 'ssec' });
+  sec.appendChild(mk('h3', {}, isApps ? 'Apps <span class="req">*</span>' : 'Shared packages'));
+  sec.appendChild(mk('p', { class: 'shint' }, isApps
+    ? 'One row per deployable app in <code>apps/</code>. The name is the folder name and is used for labels, CI jobs, commit scopes and release tags. Code owner falls back to the default code owner.'
+    : 'Optional. One row per shared package in <code>packages/</code>, e.g. <code>api-contract</code>.'));
+  if (isApps && setup.sources.apps) sec.appendChild(mk('div', { class: 'fsrc' }, esc(setup.sources.apps) + '; set each app\'s kind.'));
+  const body = mk('div'); sec.appendChild(body);
+  const list = setup[kind];
+  const draw = () => {
+    body.innerHTML = '';
+    const errs = listErrors(setup);
+    if (!list.length) body.appendChild(mk('div', { class: 'shint' }, isApps ? 'No apps yet.' : 'No shared packages.'));
+    else {
+      const head = mk('div', { class: 'lrow' + (isApps ? '' : ' two') });
+      ['Name', isApps ? 'Kind' : null, 'Code owner', ''].filter(x => x !== null).forEach(h => head.appendChild(mk('label', {}, h)));
+      body.appendChild(head);
+    }
+    list.forEach((row, i) => {
+      const r = mk('div', { class: 'lrow' + (isApps ? '' : ' two') });
+      const cellWith = (input, errKey) => {
+        const c = mk('div'); c.appendChild(input);
+        const e = errs[kind + '.' + i + '.' + errKey];
+        if (e && !(e === 'Required' && !input.value)) { c.appendChild(mk('div', { class: 'ferr' }, esc(e))); input.classList.add('invalid'); }
+        return c;
+      };
+      const name = mk('input', { class: 'inp', placeholder: isApps ? 'e.g. web' : 'e.g. api-contract', 'aria-label': 'Name' });
+      name.value = row.name || '';
+      name.addEventListener('change', () => { row.name = name.value.trim().toLowerCase(); saveSetup(); updateSetupProgress(); draw(); });
+      r.appendChild(cellWith(name, 'name'));
+      if (isApps) {
+        // One or more kinds, e.g. Desktop client + Mobile client for a Tauri or Flutter app.
+        const kinds = mk('div', { class: 'kchips', role: 'group', 'aria-label': 'Kind (choose one or more)' });
+        const chosen = appKinds(row);
+        APP_KINDS.forEach(k => {
+          const lab = mk('label', { class: 'kchip' + (chosen.includes(k) ? ' on' : '') });
+          const cb = mk('input', { type: 'checkbox' }); cb.checked = chosen.includes(k);
+          cb.addEventListener('change', () => {
+            const next = appKinds(row).filter(x => x !== k);
+            if (cb.checked) next.push(k);
+            row.kinds = APP_KINDS.filter(x => next.includes(x)); delete row.kind;
+            saveSetup(); updateSetupProgress(); draw();
+          });
+          lab.append(cb, document.createTextNode(k.replace(' client', '')));
+          kinds.appendChild(lab);
+        });
+        r.appendChild(cellWith(kinds, 'kind'));
+      }
+      const owner = mk('input', { class: 'inp', placeholder: '@username (optional)', 'aria-label': 'Code owner' });
+      owner.value = row.owner || '';
+      owner.addEventListener('change', () => { row.owner = owner.value.trim(); saveSetup(); updateSetupProgress(); draw(); });
+      r.appendChild(cellWith(owner, 'owner'));
+      const rm = mk('button', { class: 'btn small ghost', 'aria-label': 'Remove', title: 'Remove' }, '×');
+      rm.addEventListener('click', () => { list.splice(i, 1); saveSetup(); updateSetupProgress(); draw(); });
+      r.appendChild(rm);
+      body.appendChild(r);
+    });
+    const add = mk('button', { class: 'btn small' }, isApps ? '+ Add app' : '+ Add package');
+    add.addEventListener('click', () => {
+      list.push(isApps ? { name: '', kinds: [], owner: '' } : { name: '', owner: '' });
+      saveSetup(); updateSetupProgress(); draw();
+      const inputs = body.querySelectorAll('.lrow input.inp');
+      if (inputs.length >= 2) inputs[inputs.length - 2].focus();
+    });
+    body.appendChild(add);
+  };
+  draw();
+  return sec;
+}
+
+// ── export ──────────────────────────────────────────────────────
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function copy(text, done) {
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => done('Copied'), () => {
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); done('Copied'); } catch (e) { done('Copy failed'); } t.remove();
+  });
+}
+async function readText(dir, name) {
+  try { return await (await (await dir.getFileHandle(name)).getFile()).text(); } catch (e) { return ''; }
+}
+// Where review files are saved: through tools/review.mjs, or into a folder the user picks
+// (browsers only write to a folder the user picks, so the first save asks once for the
+// project folder, the one with docs/ in it; later saves reuse it).
+const reviewStore = {
+  async list() {
+    if (serverMode()) { const r = await fetch('/api/reviews', { cache: 'no-store' }); if (!r.ok) throw new Error('the reviewer server did not answer'); return r.json(); }
+    const dir = await reviewsDir(), names = [];
+    for await (const [n, h] of dir.entries()) if (h.kind === 'file') names.push(n);
+    return names;
+  },
+  async read(name) {
+    if (serverMode()) { const r = await fetch('/api/reviews/' + encodeURIComponent(name), { cache: 'no-store' }); return r.ok ? r.text() : ''; }
+    return readText(await reviewsDir(), name);
+  },
+  async write(name, text) {
+    if (serverMode()) {
+      const r = await fetch('/api/reviews/' + encodeURIComponent(name), { method: 'PUT', headers: { 'Content-Type': 'text/markdown' }, body: text });
+      if (!r.ok) throw new Error(await r.text() || 'the reviewer server refused it');
+      return;
+    }
+    const fh = await (await reviewsDir()).getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(text); await w.close();
+  }
+};
+async function reviewsDir() {
+  await ensureDocsDir();
+  const perm = await project.docsDir.requestPermission({ mode: 'readwrite' });
+  if (perm !== 'granted') throw new Error('Permission to write to the folder was not granted.');
+  return project.docsDir.getDirectoryHandle('reviews', { create: true });
+}
+async function ensureDocsDir() {
+  if (serverMode()) return;
+  if (project.docsDir) return;
+  let root;
+  try { root = await window.showDirectoryPicker({ id: 'project-doc-reviewer', mode: 'readwrite' }); }
+  catch (e) { throw new Error('No folder chosen.'); }
+  if (root.name === 'docs') { project.docsDir = root; return; }
+  try { project.docsDir = await root.getDirectoryHandle('docs'); }
+  catch (e) { throw new Error('That folder has no docs/ folder. Choose the project folder.'); }
+}
+// Writes a review into docs/reviews/. Re-saving in the same session overwrites the same
+// file. Otherwise, if the newest review of this document asks for the same things, nothing is
+// written; else a new file is created, with a numeric suffix if the name is taken.
+async function saveReviewToFolder(target, md, date) {
+  let name = target.savedName;
+  if (!name) {
+    const names = await reviewStore.list();
+    const latest = latestReviewFile(names, target.reviewBase);
+    if (latest && sameReview(await reviewStore.read(latest), md)) return { path: 'docs/reviews/' + latest, unchanged: true };
+    let n = 1;
+    do { name = reviewFileName(target.reviewBase, date, n++); } while (names.includes(name));
+  }
+  await reviewStore.write(name, md);
+  target.savedName = name;
+  return { path: 'docs/reviews/' + name, unchanged: false };
+}
+function renderExport() {
+  const main = $('main'); main.innerHTML = '';
+  const wrap = el('<div class="scroll"><div class="export"></div></div>'); main.appendChild(wrap);
+  const box = wrap.firstChild;
+  const reviewer = $('reviewer').value.trim(), date = localDate();
+  const { repo, branch } = repoInfo();
+  const outs = [];
+  if (hasSetupContent(setup)) outs.push({ target: SETUP_TARGET, d: null, md: buildSetupMarkdown(setup, { reviewer, date }) });
+  docs.filter(d => d.reviewable && hasReviewContent(d.state)).forEach(d => outs.push({ target: d, d, md: buildReviewMarkdown(d, d.state, { reviewer, date, setup }) }));
+  outs.forEach(o => { o.name = o.target.savedName || reviewFileName(o.target.reviewBase, date); });
+  box.appendChild(el('<div><h2 class="vh">Export reviews</h2><p class="lead">One review file per document you worked on, plus the project setup. ' +
+    (serverMode() ? '<b>Save</b> writes it into <code>docs/reviews/</code>; a document whose review asks for nothing new since its last file is not saved again. ' : canPickDirectory ? '<b>Save</b> writes it into <code>docs/reviews/</code> (the first save asks for the project folder; <code>node tools/review.mjs</code> saves without asking); a document whose review asks for nothing new since its last file is not saved again. ' : 'This browser cannot write to folders opened from disk: run <code>node tools/review.mjs</code> to save directly, or download the files and move them into <code>docs/reviews/</code>. ') +
+    (repo ? '<b>Submit as pull request</b> opens GitHub with the file ready to go into <code>docs/reviews/</code> of <code>' + esc(repo) + '</code>: choose <i>Create a new branch… and start a pull request</i> (or <i>Propose changes</i>). ' : 'Add the repository in the project setup to submit reviews as pull requests. ') +
+    'Then commit the files and ask the agent to apply open reviews.' + (reviewer ? '' : ' <b>Tip:</b> add your name at the top so reviews record who made them.') + '</p></div>'));
+  if (!outs.length) { box.appendChild(el('<div class="empty">Nothing to export yet. Fill in the project setup, or record at least one decision, added item, placeholder value or verdict.</div>')); return; }
+  const t = outs.filter(o => o.d).reduce((a, o) => { const v = Object.values(o.d.state.decisions); a.acc += v.filter(x => x.d === 'd0').length; a.act += v.filter(x => x.d !== 'd0').length; a.add += o.d.state.added.length; return a; }, { acc: 0, act: 0, add: 0 });
+  box.appendChild(el('<div class="chips" style="margin:6px 0 10px"><span class="chip ok">✓ ' + t.acc + ' accepted</span><span class="chip bad">' + t.act + ' need action</span>' + (t.add ? '<span class="chip add">+' + t.add + ' added</span>' : '') + '</div>'));
+  const rows = [];
+  const allRow = el('<div class="row" style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"></div>');
+  if (canSave()) {
+    const saveAll = el('<button class="btn primary">Save all to docs/reviews/ (' + outs.length + ')</button>');
+    saveAll.onclick = async () => { try { await ensureDocsDir(); } catch (e) { toast(e.message); return; } for (const r of rows) await r.save(); };
+    allRow.appendChild(saveAll);
+  }
+  const dlAll = el('<button class="btn' + (canSave() ? '' : ' primary') + '">Download all (' + outs.length + ')</button>');
+  dlAll.onclick = () => outs.forEach((o, i) => setTimeout(() => download(o.name, o.md), i * 300));
+  const cpAll = el('<button class="btn">Copy all as one text</button>');
+  cpAll.onclick = () => copy(outs.map(o => '<!-- file: docs/reviews/' + o.name + ' -->\n' + o.md).join('\n\n'), toast);
+  allRow.append(dlAll, cpAll); box.appendChild(allRow);
+  for (const o of outs) {
+    const sec = el('<div class="out"><div class="out-h"><span class="nm">docs/reviews/' + esc(o.name) + '</span><span class="status"></span>' +
+      (o.d ? '<select class="inp" style="padding:3px 6px" title="Verdict"><option value="">Verdict: not given</option>' + VERDICTS.map(v => '<option' + (o.d.state.verdict === v ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' : '') +
+      (canSave() ? '<button class="btn small primary sv">Save</button>' : '') +
+      (repo ? '<button class="btn small pr">Submit as pull request</button>' : '') +
+      '<button class="btn small dl">Download</button><button class="btn small cp">Copy</button></div><pre></pre></div>');
+    sec.querySelector('pre').textContent = o.md;
+    const st = sec.querySelector('.status');
+    const setSt = (text, bad) => { st.textContent = text; st.classList.toggle('err', !!bad); };
+    const saveOne = async () => {
+      try {
+        const r = await saveReviewToFolder(o.target, o.md, date);
+        sec.querySelector('.nm').textContent = r.path;
+        setSt(r.unchanged ? 'Nothing new since this file; not saved again' : 'Saved');
+      } catch (e) { setSt('Save failed: ' + e.message, true); }
+    };
+    rows.push({ save: saveOne });
+    if (canSave()) sec.querySelector('.sv').onclick = saveOne;
+    if (repo) sec.querySelector('.pr').onclick = () => {
+      const p = reviewPrUrl(repo, branch, o.name, o.md);
+      if (p.prefilled) { window.open(p.url, '_blank', 'noopener'); setSt('Opened on GitHub'); return; }
+      copy(o.md, m => {
+        setSt(m === 'Copied' ? 'Copied: paste it into the file on GitHub' : 'Copy failed: download it, then upload it on GitHub', m !== 'Copied');
+        toast(m === 'Copied' ? 'Review copied. Paste it into the new file on GitHub.' : 'Copy failed. Download the file and upload it on GitHub.');
+        window.open(p.url, '_blank', 'noopener');
+      });
+    };
+    sec.querySelector('.dl').onclick = () => { download(o.name, o.md); setSt('Downloaded'); };
+    sec.querySelector('.cp').onclick = () => copy(o.md, m => setSt(m, m !== 'Copied'));
+    const vs = sec.querySelector('select');
+    if (vs) vs.onchange = e => { o.d.state.verdict = e.target.value; if (e.target.value !== 'Approved') o.d.state.asDrafted = false; save(o.d); renderExport(); renderNav(); };
+    box.appendChild(sec);
+  }
+  const clear = el('<div style="margin-top:18px"><button class="btn small ghost">Clear all saved progress in this browser…</button></div>');
+  clear.querySelector('button').onclick = () => {
+    if (!confirm('Clear the project setup and every saved decision, added item, placeholder value and verdict for "' + project.name + '" in this browser? This cannot be undone. Export first if you need them.')) return;
+    docs.forEach(d => { LS.del(docKey(d)); d.state = { decisions: {}, added: [], verdict: '', fills: {}, asDrafted: false }; d.stale = 0; if (d.reviewable) applyOrder(d); });
+    LS.del(setupKey()); loadSetup();
+    toast('Progress cleared'); render();
+  };
+  box.appendChild(clear);
+}
+
+// ── keyboard, theme, start ──────────────────────────────────────
+document.addEventListener('keydown', e => {
+  const ov = document.querySelector('.overlay');
+  if (ov) { if (e.key === 'Escape') { const c = $('add-close'); if (c) c.click(); else ov.remove(); } return; }
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (view.name !== 'doc' || !curDoc()) return;
+  const d = curDoc();
+  if (view.tab === 'read') { if (e.key === '/') { e.preventDefault(); const s = $('search'); if (s) s.focus(); } return; }
+  if (e.key === 'ArrowRight') { e.preventDefault(); nextItem(d); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); if (itemIdx > 0) { itemIdx--; renderItem(d); } }
+  else if (['1', '2', '3'].includes(e.key) && d.tc.decisions[+e.key - 1]) decide(d, d.tc.decisions[+e.key - 1]);
+  else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); openAdd(); }
+});
+function applyTheme(t) { theme = t; document.documentElement.dataset.theme = t; LS.set('theme', t); const b = $('theme-btn'); b.textContent = t === 'dark' ? '☀' : '☾'; b.title = t === 'dark' ? 'Switch to light' : 'Switch to dark'; }
+$('theme-btn').onclick = () => { applyTheme(theme === 'dark' ? 'light' : 'dark'); if (view.name === 'doc' && view.tab === 'read') renderDoc(); };
+// Colour palette: Amber → Fire → Pulse → Wave. Amber is the default (no attribute).
+function applyPalette(p) {
+  palette = p; LS.set('palette', p);
+  if (p === 'amber') delete document.documentElement.dataset.palette; else document.documentElement.dataset.palette = p;
+  const name = p[0].toUpperCase() + p.slice(1), next = PALETTES[(PALETTES.indexOf(p) + 1) % PALETTES.length];
+  $('palette-name').textContent = p;
+  $('palette-btn').title = 'Colour: ' + name + ' (click for ' + next[0].toUpperCase() + next.slice(1) + ')';
+}
+// Full screen: the whole page, toggled from the top bar (Esc also leaves it).
+const FS_ICONS = {
+  enter: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+  exit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>'
+};
+function updateFullscreenButton() {
+  const on = !!document.fullscreenElement, b = $('fs-btn');
+  b.innerHTML = on ? FS_ICONS.exit : FS_ICONS.enter;
+  b.title = on ? 'Exit full screen' : 'Full screen';
+  b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on);
+}
+if (!document.fullscreenEnabled) $('fs-btn').hidden = true;
+$('fs-btn').onclick = () => {
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (p && p.catch) p.catch(() => toast('Full screen is not available here'));
+};
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+$('palette-btn').onclick = () => { applyPalette(PALETTES[(PALETTES.indexOf(palette) + 1) % PALETTES.length]); if (view.name === 'doc' && view.tab === 'read') renderDoc(); };
+$('reload-btn').onclick = reloadFiles;
+$('brand-btn').onclick = () => go('home');
+$('export-btn').onclick = () => go('export');
+$('reviewer').value = LS.get('reviewer', '');
+$('reviewer').oninput = e => LS.set('reviewer', e.target.value.trim());
+applyTheme(theme);
+applyPalette(palette);
+loadFiles();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Normalize line endings to LF in the repository; check out natively where it matters.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Lockfiles: treat as generated so diffs stay readable in PRs.
+pnpm-lock.yaml linguist-generated=true -diff
+package-lock.json linguist-generated=true -diff
+yarn.lock linguist-generated=true -diff
+Podfile.lock linguist-generated=true
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.jar binary
+*.aab binary
+*.apk binary
+*.ipa binary
+
+# Generated files (fill in when M0 creates them): GitHub folds them in pull request
+# diffs and leaves them out of language statistics. Keep diffing contracts that people
+# review, such as an OpenAPI spec (drop -diff for those).
+# <lockfile, e.g. Cargo.lock> linguist-generated=true -diff
+# <generated contract, e.g. openapi/openapi.json> linguist-generated=true
+# <generated client code, e.g. packages/api-client/src/generated/**> linguist-generated=true

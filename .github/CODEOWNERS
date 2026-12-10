@@ -1,0 +1,33 @@
+# Owners are requested for review automatically. With branch protection set to
+# "Require review from Code Owners", their approval is required to merge.
+# Later lines take precedence. Replace placeholders with real GitHub usernames or
+# @org/team names, and add or remove lines to match apps/ and packages/.
+
+# Default owner for everything not matched below
+* @{{default-owner}}
+
+# Apps
+/apps/{{app 1, e.g. web}}/ @{{owner}}
+/apps/{{app 2, e.g. api}}/ @{{owner}}
+/apps/{{app 3, e.g. mobile}}/ @{{owner}}
+
+# Shared code affects every consumer; one line per package if owners differ
+/packages/ @{{owner}}
+
+# Infrastructure: changes here reach production
+/infra/ @{{owner}}
+
+# Project rules and CI
+/docs/ @{{owner}}
+/AGENTS.md @{{owner}}
+/.github/ @{{owner}}
+
+# Agent workflow and its guard rails: changes here change what agents may do
+/.claude/ @{{owner}}
+/scripts/ @{{owner}}
+/tools/ @{{owner}}
+/.github/risk-rules.json @{{owner}}
+/.github/workflows/risk-gate.yml @{{owner}}
+
+# Release automation: changes here reach production. Last, so it overrides /.github/
+/.github/workflows/release.yml @{{release owner}}

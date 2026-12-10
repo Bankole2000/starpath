@@ -1,0 +1,40 @@
+# Keeps one "[Digest] Needs me" issue up to date with what needs the owner (scripts/agent
+# digest --post): high-risk PRs to merge, questions, journeys to approve, PRs handed over by
+# the fixer agents. Its body is always current; it gets a comment, which notifies you, only
+# when what needs you changes. Subscribe to the issue once, or set agents.notify in
+# .github/risk-rules.json to your @username.
+#
+# With a GitHub Project, the default token can't read its fields: add a repository secret
+# AGENT_DIGEST_TOKEN (a token with the repo and project scopes) for the full digest. Without
+# it, approvals and work in progress are left out and the issue says so.
+#
+# In a template repository (the kit itself) it does nothing; projects made from it post
+# their own digest. Change the schedule to check more or less often (cron, UTC).
+name: needs-me
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: needs-me
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Post the digest
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_DIGEST_TOKEN || github.token }}
+        run: node scripts/agent.mjs digest --post
