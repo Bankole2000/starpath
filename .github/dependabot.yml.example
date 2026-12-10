@@ -10,7 +10,16 @@ updates:
     schedule:
       interval: weekly
 
-  # JavaScript/TypeScript workspace with a single root lockfile
+  # Go apps and packages, each its own module in the go.work workspace (ADR-001)
+  - package-ecosystem: gomod
+    directories: ["/apps/cli", "/apps/pipeline", "/apps/gateway", "/apps/mcp", "/apps/tracking", "/packages/*"]
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # TypeScript workspace (console; later sdks/typescript) with a single root lockfile
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -19,30 +28,14 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # Python apps, each with its own requirements/lockfile
-  - package-ecosystem: pip
-    directories: ["/apps/*"]
-    schedule:
-      interval: weekly
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-
-  # Infrastructure-as-code (Terraform shown; adjust to the ADR-002 tool)
-  - package-ecosystem: terraform
-    directory: /infra
+  # Container images in the Compose deployment bundle (PostGIS, Redis, Valhalla, Martin, …)
+  - package-ecosystem: docker-compose
+    directory: /infra/compose
     schedule:
       interval: weekly
 
-  # Native Android (Gradle) — mobile app
-  - package-ecosystem: gradle
-    directory: /apps/mobile/android
-    schedule:
-      interval: weekly
-
-  # Native iOS (Swift Package Manager) — mobile app. Dependabot does not
-  # support CocoaPods; update Podfile.lock manually or with a scheduled job.
-  - package-ecosystem: swift
-    directory: /apps/mobile/ios
+  # Dockerfiles of the server apps
+  - package-ecosystem: docker
+    directories: ["/apps/pipeline", "/apps/gateway", "/apps/mcp", "/apps/tracking", "/apps/console"]
     schedule:
       interval: weekly

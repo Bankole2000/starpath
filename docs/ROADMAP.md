@@ -1,39 +1,72 @@
 # Development Roadmap
 
-Status: Draft | Owner: {{owner}} | Version: 0.1 | Last updated: {{YYYY-MM-DD}}
-References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md
+Status: In review | Owner: @Bankole2000 | Version: 0.2 | Last updated: 2026-12-10
+References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
+<!-- review:focus "M1 - Core infrastructure and CLI foundation", "M13 - Public cloud platform (stretch)", TASK-004, TASK-007, TASK-012, "M1 wave contract" -->
 
 ## Milestones
 This table is the source of truth for milestone names; GitHub milestones must match exactly. `scripts/setup-github.sh` reads them from here.
 
-M0 (foundation) comes first and the launch milestone last. The milestones in between are slices of the journeys in FEATURES.md: each one delivers whole journeys end to end, so it ends with something a user can try. Cut them from the approved features by priority (Must first) and by "Depends on", then name each one for what a user can do when it is done.
+The milestones follow starpath.md §5 and are delivered in order: each one produces a working, documented, tested deliverable and stops for review before the next begins. M1 is the foundation milestone (the template's M0 checklist below is part of it). Each milestone delivers whole journeys from FEATURES.md and ends with the acceptance check from starpath.md.
 
 Managing milestones: a milestone is the set of journeys in its Journeys column. To add, split or move one, edit this table (a journey belongs to at most one milestone), then run `node scripts/check-features.mjs --write`. It updates the journeys' Milestone column in FEATURES.md, fails if a feature depends on one in a later milestone, and prints what each milestone delivers. Then `bash scripts/setup-github.sh --milestones` creates new milestones on GitHub and keeps their descriptions (outcome and journeys) in step. A journey too large for one milestone is split into two journeys in FEATURES.md first.
 
 | Milestone | Outcome | Journeys | Exit criteria |
 |---|---|---|---|
-| M0 - Foundation | Runnable skeleton of every app | — | The M0 checklist below is done; TC-000 passes on a fresh clone |
-| M1 - {{First slice, e.g. Customers can publish}} | {{What a user can do when it is done}} | {{J-01, J-02}} | {{Features of these journeys pass their acceptance tests on their surfaces}} |
-| M2 - {{Next slice}} | {{What a user can do when it is done}} | {{J-03}} | {{Features of these journeys pass their acceptance tests on their surfaces}} |
-| M3 - Hardening and launch | Reliable, deployed product | — | Acceptance and security checks pass; release checklist approved |
-| M4 - Post-launch (stretch) | Improvements | {{Deferred journeys}} | Defined per release |
+| M1 - Core infrastructure and CLI foundation | An operator or agent installs, starts, diagnoses and stops Starpath on a clean host and imports a regional or synthetic dataset | J-01, J-02 | A clean host starts the stack using documented commands; health checks, migrations and dataset import pass; the CLI emits machine-readable status; smoke tests run without an AI provider (TC-000 to TC-012) |
+| M2 - Gateway and MCP foundation | Applications and agents get their own scoped, audited access through REST, MCP and the CLI | J-03, J-04 | Two internal applications and an agent authenticate independently; unauthorized requests fail; a coding agent discovers and invokes a health tool; REST and MCP contract tests pass |
+| M3 - Routing engine | Applications get routes, ETAs and matrices for five vehicle profiles | J-05 | Known fixture routes return valid geometry, distance and duration; vehicle restrictions and invalid inputs are tested; graph versions are identifiable |
+| M4 - Maps and visual tiles | Applications display shared base maps in their own styles, with routes | J-06 | Two applications display the same base tiles with different styles; a calculated route renders correctly; attribution is visible |
+| M5 - Places and geocoding | Applications geocode, search and keep private custom locations | J-07 | Known addresses resolve; custom locations are searchable; private locations cannot leak across applications |
+| M6 - Live tracking | Applications track consented entities in real time | J-08 | Synthetic moving entities update an authorized client in real time; expired or unauthorized sessions cannot be accessed; retention jobs and reconnect behavior are tested |
+| M7 - Atlas geographical data management | Editors change the map and publish it to routing, tiles and search, with rollback | J-09 | A synthetic new road becomes visible and routable after publication; a verified closure changes routing; invalid topology is rejected; rollback restores the previous version |
+| M8 - Community contributions | Application users report map problems that are moderated and published | J-10 | A contribution progresses from submission through review to publication or rejection; private data stays private; every decision is auditable |
+| M9 - Advanced geospatial services | Geofences, isochrones, map matching and multi-stop optimization | J-11 | Fixture optimization respects supported constraints; geofence events and map matching are tested; unavailable traffic data is clearly indicated |
+| M10 - Agentic workflows and automation | Agents run bounded multi-step workflows with approvals and webhooks | J-12 | An agent submits a bounded workflow, inspects progress and retrieves results; sensitive actions require approval; failures and retries are observable |
+| M11 - Administration and observability | Operators diagnose, inspect and recover the platform from a console | J-13 | An operator diagnoses a failed service, inspects a dataset build and restores a tested backup; logs expose no secrets or unnecessary precise locations |
+| M12 - SDKs and agentic developer experience | Developers build on Starpath with SDKs, examples and a sandbox | J-14 | SDK, API and MCP contract tests pass; a starter application runs against the sandbox; versioned releases follow the compatibility policy |
+| M13 - Public cloud platform (stretch) | External organizations use Starpath without self-hosting | J-15 | Defined when the stretch goal is approved |
 
-### M0 checklist
-Every project with a client and a server needs these in M0; drop the ones that don't apply.
-- [ ] Workspaces and toolchain versions pinned (ADR-001); apps and packages created from `templates/`.
-- [ ] Each server answers a health check that includes its database, with request IDs and the standard error body.
-- [ ] Local defaults (TECHNICAL.md, Local development): uncommon ports, `127.0.0.1`, trust-auth database in `docker-compose.yml` (from `docker-compose.yml.example`), a gitignored `docker-compose.override.yml` for personal services.
-- [ ] Each app's `.env.example` documents every variable; clients get the server URL from public configuration.
-- [ ] CORS on each server for every client origin (browser, desktop and mobile shells), from configuration.
-- [ ] Generated contracts (API spec, typed clients) are committed, with checks that fail when they are out of date. Generators write their own output files.
-- [ ] An api client collection (e.g. Bruno) for manual testing, with a check that it matches the spec.
+### M1 foundation checklist
+The template's foundation (M0) items, as they apply to Starpath's M1. Apps not needed in M1 (gateway, mcp, tracking, console) are created in the milestone that first needs them, not as empty skeletons.
+- [ ] Go workspace and toolchain versions pinned (ADR-001, ADR-003); `apps/cli`, `apps/pipeline`, `packages/contracts`, `packages/core` and `infra/` created from `templates/`.
+- [ ] The pipeline answers a health check that includes PostGIS and Redis, with request IDs in logs and the standard error body (TECHNICAL.md, Error handling).
+- [ ] Local defaults (TECHNICAL.md, Local development): uncommon ports, `127.0.0.1`, trust-auth PostGIS in `docker-compose.yml` (from `docker-compose.yml.example`), a gitignored `docker-compose.override.yml`.
+- [ ] Each app's `.env.example` documents every variable; `starpath.example.yaml` documents every configuration setting.
+- [ ] CORS: N/A in M1 (no HTTP API yet); added with the gateway in M2.
+- [ ] Generated contracts (JSON Schemas for CLI output and errors, Go types) are committed, with checks that fail when they are out of date. Generators write their own output files.
+- [ ] API client collection: N/A in M1 (no HTTP API); added with the gateway in M2.
 - [ ] CI runs per app with path filters and one required `ci-ok` check; Dependabot configured.
-- [ ] TC-000: on a fresh clone, every README step and command works, and each client shows live data from the server. A human checks each client in a browser or the app, including the browser console.
+- [ ] TC-000: on a fresh clone, every README step and command works and `starpath status` shows every service healthy. No browser check is needed in M1 (no web client).
+
+### M1 wave contract
+Interfaces the M1 tasks share, so tasks in one wave can run in parallel. Changing one needs the owner's agreement.
+- **Configuration file** `starpath.yaml` (schema `packages/contracts/schemas/config.v1.json`): `deployment.name`, `deployment.dataDir`, `network.bindAddress`, `postgres.{image,port}`, `redis.{image,port}`, `dataset.{region,sourceUrl,checksumUrl,licence}`, `logging.level`. Secrets live in `secrets/` beside it (mode 0600), never in the YAML.
+- **Error body** (`schemas/error.v1.json`): `{ "error": { "code": "DATASET_CHECKSUM_MISMATCH", "message": "…", "hint": "…", "details": {} } }`. Codes are UPPER_SNAKE_CASE, stable and listed in `packages/contracts/errors.md`.
+- **CLI exit codes:** 0 success; 1 general failure; 2 usage or invalid configuration; 3 a dependency (Docker, Compose) is missing or unusable; 4 a service is unhealthy; 5 approval required (from M2); 6 timeout; 130 interrupted.
+- **Status output** (`schemas/status.v1.json`): `{ "deployment": "…", "healthy": true, "services": [ { "name": "postgres", "state": "running", "health": "healthy", "version": "…", "checks": [ { "name": "…", "ok": true, "detail": "…" } ] } ] }`.
+- **Pipeline commands** run by the CLI in local bootstrap mode through `docker compose run --rm pipeline <command> --json`: `migrate up`, `data import [--synthetic] [--source-url URL --checksum-url URL]`, `data versions`, `data validate <version>`, `health`. Each prints one JSON document on stdout (the result, or the error body) and logs on stderr.
+- **Dataset version** (`schemas/dataset-version.v1.json`): `id` (`ds_` + first 12 hex chars of the SHA-256), `region`, `sourceUrl`, `sha256`, `sizeBytes`, `licence`, `bbox` [minLon, minLat, maxLon, maxLat], `importedAt`, `validation` { `ok`, `nodes`, `ways`, `relations`, `problems`[] }.
+- **Database schema** (migrations in `packages/core/store/migrations`): `dataset_versions`, and the initial identity model `applications`, `agents`, `credentials`, `audit_records` (tables only in M1; used from M2).
 
 ## Work breakdown
+M1 only; later milestones are broken down when they are planned. Tasks without features are Platform work (docs/GITHUB.md).
+
 | Task key | Outcome | App | Features | Requirement IDs | Tests | Milestone | Depends on | Priority | Issue |
 |---|---|---|---|---|---|---|---|---|---|
-| TASK-001 | {{Small testable outcome}} | {{app}} | FT-001 | FR-001 | TC-001 | M1 | {{None or task keys}} | High | TBD |
+| TASK-001 | Go workspace, Taskfile, lint configuration, `.gitignore`, editor settings; CI, Dependabot and docker-compose renamed from `.example` and working | repo | Platform | Platform | TC-000 | M1 | None | High | TBD |
+| TASK-002 | `packages/core`: configuration loading and validation, structured JSON logging with request IDs, error model with stable codes, health-check primitives | packages | Platform | Platform | TC-005 | M1 | TASK-001 | High | TBD |
+| TASK-003 | `packages/contracts`: JSON Schemas for configuration, error body, status and dataset version; generated Go types with an out-of-date check; error code list | packages | Platform | Platform | TC-005 | M1 | TASK-001 | High | TBD |
+| TASK-004 | Migrations for `dataset_versions` and the initial identity model (applications, agents, credentials, audit records), with row-level isolation by application (ADR-007) | packages | Platform | FR-005 | TC-003 | M1 | TASK-002 | High | TBD |
+| TASK-005 | `infra/compose`: Compose bundle with PostGIS, Redis and the pipeline on a private network; pinned images, health checks, persistent volumes, secrets as files; no database or Redis port published outside the host | infra | Platform | FR-032 | TC-012 | M1 | TASK-001 | High | TBD |
+| TASK-006 | Pipeline service: container image, `migrate up` and `health` commands (PostGIS, Redis, PostGIS extensions) | pipeline | FT-007 | FR-002 | TC-006 | M1 | TASK-002, TASK-003, TASK-004 | High | TBD |
+| TASK-007 | Pipeline dataset import: download with resume, checksum verification, PBF validation (counts, bounding box), atomic version record; stable errors and no partial version | pipeline | FT-009, FT-011, FT-012, FT-013 | FR-003 | TC-008, TC-009, TC-010 | M1 | TASK-006 | High | TBD |
+| TASK-008 | Synthetic dataset: a small generated town (roads with one-way and restrictions, addresses, POIs) committed under `fixtures/`, with its generator, imported offline | pipeline | FT-010 | FR-003 | TC-007 | M1 | TASK-006 | High | TBD |
+| TASK-009 | CLI foundation: command tree, global flags (`--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile`), exit codes, structured errors, shell completion, machine-readable command docs | cli | FT-008 | FR-002 | TC-005 | M1 | TASK-002, TASK-003 | High | TBD |
+| TASK-010 | `starpath init`, `config validate` and `doctor` | cli | FT-001, FT-002 | FR-001 | TC-001, TC-002 | M1 | TASK-009, TASK-005 | High | TBD |
+| TASK-011 | `starpath up`, `status`, `logs` and `down` over Docker Compose, with migrations on `up` | cli | FT-003, FT-004, FT-005, FT-006 | FR-001, FR-002 | TC-003, TC-004, TC-005, TC-006 | M1 | TASK-010, TASK-006 | High | TBD |
+| TASK-012 | `starpath data import`, `data versions` and `data validate` | cli | FT-009, FT-010, FT-011, FT-012, FT-013 | FR-003 | TC-007, TC-008, TC-009, TC-010 | M1 | TASK-011, TASK-007, TASK-008 | High | TBD |
+| TASK-013 | Smoke test suite (`task smoke`): clean start with the synthetic dataset, no AI provider; setup and troubleshooting runbook | repo | Platform | Platform | TC-000, TC-011 | M1 | TASK-012 | High | TBD |
 
 ## Planning rules
 - Plan only the next useful milestone in detail; split large tasks. FEATURES.md is the whole map; tasks are created only for the next slice.

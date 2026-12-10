@@ -52,76 +52,111 @@ jobs:
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  # ── Web client: build and deploy ─────────────────────────────
-  web:
+  # ── CLI: one signed build per operating system ───────────────
+  cli:
     needs: resolve
-    if: needs.resolve.outputs.app == 'web'
-    runs-on: ubuntu-latest
-    environment: release-web
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Fail until configured
-        run: |
-          echo "Build the web app and deploy it to production, then smoke test."
-          exit 1
-
-  # ── Server: build, migrate, deploy ───────────────────────────
-  api:
-    needs: resolve
-    if: needs.resolve.outputs.app == 'api'
-    runs-on: ubuntu-latest
-    environment: release-api
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Fail until configured
-        run: |
-          echo "Build the server artifact, run backward-compatible migrations, deploy, smoke test."
-          exit 1
-
-  # ── Mobile: one job per platform ─────────────────────────────
-  mobile-android:
-    needs: resolve
-    if: needs.resolve.outputs.app == 'mobile'
-    runs-on: ubuntu-latest
-    environment: release-mobile
+    if: needs.resolve.outputs.app == 'cli'
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]   # linux amd64/arm64, windows amd64, darwin arm64/amd64
+    runs-on: ${{ matrix.os }}
+    environment: release-cli
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Fail until configured
         run: |
-          echo "Build a signed Android bundle (keystore from environment secrets) and upload it to the internal testing track."
+          echo "Build the starpath CLI for ${{ matrix.os }} with the version stamped in, sign it (Windows code signing /"
+          echo "macOS Developer ID, notarized), write SHA-256 checksums and attach it to a draft GitHub release for the release owner."
           exit 1
 
-  mobile-ios:
+  # ── pipeline: container image ─────────────────────────────────
+  pipeline:
     needs: resolve
-    if: needs.resolve.outputs.app == 'mobile'
-    runs-on: macos-latest   # required for iOS; higher cost
-    environment: release-mobile
-    timeout-minutes: 60
+    if: needs.resolve.outputs.app == 'pipeline'
+    runs-on: ubuntu-latest
+    environment: release-pipeline
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
     steps:
       - uses: actions/checkout@v7
       - name: Fail until configured
         run: |
-          echo "Build and sign the iOS app (certificates from environment secrets) and upload it to TestFlight."
+          echo "Build the multi-arch (linux/amd64, linux/arm64) image of the dataset pipeline worker, tag it with the version,"
+          echo "push it to ghcr.io and sign it. Self-hosted deployments pull it with 'starpath upgrade' (docs/DEPLOYMENT.md)."
           exit 1
 
-  # ── Desktop: one build per operating system ──────────────────
-  desktop:
+  # ── gateway: container image ─────────────────────────────────
+  gateway:
     needs: resolve
-    if: needs.resolve.outputs.app == 'desktop'
-    strategy:
-      fail-fast: true
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]   # drop the platforms you don't ship
-    runs-on: ${{ matrix.os }}
-    environment: release-desktop
-    timeout-minutes: 60
+    if: needs.resolve.outputs.app == 'gateway'
+    runs-on: ubuntu-latest
+    environment: release-gateway
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
     steps:
       - uses: actions/checkout@v7
       - name: Fail until configured
         run: |
-          echo "Build the desktop app for ${{ matrix.os }}, sign it (Windows code signing / macOS Developer ID),"
-          echo "notarize it on macOS, and publish it to the update channel as a draft for the release owner."
+          echo "Build the multi-arch (linux/amd64, linux/arm64) image of the gateway, tag it with the version,"
+          echo "push it to ghcr.io and sign it. Self-hosted deployments pull it with 'starpath upgrade' (docs/DEPLOYMENT.md)."
+          exit 1
+
+  # ── mcp: container image ─────────────────────────────────
+  mcp:
+    needs: resolve
+    if: needs.resolve.outputs.app == 'mcp'
+    runs-on: ubuntu-latest
+    environment: release-mcp
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fail until configured
+        run: |
+          echo "Build the multi-arch (linux/amd64, linux/arm64) image of the MCP server, tag it with the version,"
+          echo "push it to ghcr.io and sign it. Self-hosted deployments pull it with 'starpath upgrade' (docs/DEPLOYMENT.md)."
+          exit 1
+
+  # ── tracking: container image ─────────────────────────────────
+  tracking:
+    needs: resolve
+    if: needs.resolve.outputs.app == 'tracking'
+    runs-on: ubuntu-latest
+    environment: release-tracking
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fail until configured
+        run: |
+          echo "Build the multi-arch (linux/amd64, linux/arm64) image of the tracking service, tag it with the version,"
+          echo "push it to ghcr.io and sign it. Self-hosted deployments pull it with 'starpath upgrade' (docs/DEPLOYMENT.md)."
+          exit 1
+
+  # ── console: container image ─────────────────────────────────
+  console:
+    needs: resolve
+    if: needs.resolve.outputs.app == 'console'
+    runs-on: ubuntu-latest
+    environment: release-console
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fail until configured
+        run: |
+          echo "Build the multi-arch (linux/amd64, linux/arm64) image of the console (static assets served by its container), tag it with the version,"
+          echo "push it to ghcr.io and sign it. Self-hosted deployments pull it with 'starpath upgrade' (docs/DEPLOYMENT.md)."
           exit 1
