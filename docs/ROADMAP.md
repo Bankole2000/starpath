@@ -1,8 +1,7 @@
 # Development Roadmap
 
-Status: In review | Owner: @Bankole2000 | Version: 0.2 | Last updated: 2026-12-10
+Status: Approved | Owner: @Bankole2000 | Version: 1.0 | Last updated: 2026-12-10
 References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
-<!-- review:focus "M1 - Core infrastructure and CLI foundation", "M13 - Public cloud platform (stretch)", TASK-004, TASK-007, TASK-012, "M1 wave contract" -->
 
 ## Milestones
 This table is the source of truth for milestone names; GitHub milestones must match exactly. `scripts/setup-github.sh` reads them from here.
@@ -80,4 +79,4 @@ M1 only; later milestones are broken down when they are planned. Tasks without f
 - Reconcile scope changes with FEATURES.md and the approved PRD before generating new tasks.
 
 ## Approval
-{{Human approver, revision, date}}
+Revision 0.2 approved by the owner (reviewer name not set in the review file) on 2026-12-10 (docs/reviews/2026-12-10-ROADMAP.md, docs/reviews/2026-12-10-ROADMAP-2.md); recorded as version 1.0.
