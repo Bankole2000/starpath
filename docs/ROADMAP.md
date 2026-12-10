@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Status: Approved | Owner: @Bankole2000 | Version: 1.0 | Last updated: 2026-12-10
+Status: Approved | Owner: @Bankole2000 | Version: 1.0.1 | Last updated: 2026-12-10
 References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
 
 ## Milestones
@@ -53,19 +53,19 @@ M1 only; later milestones are broken down when they are planned. Tasks without f
 
 | Task key | Outcome | App | Features | Requirement IDs | Tests | Milestone | Depends on | Priority | Issue |
 |---|---|---|---|---|---|---|---|---|---|
-| TASK-001 | Go workspace, Taskfile, lint configuration, `.gitignore`, editor settings; CI, Dependabot and docker-compose renamed from `.example` and working | repo | Platform | Platform | TC-000 | M1 | None | High | TBD |
-| TASK-002 | `packages/core`: configuration loading and validation, structured JSON logging with request IDs, error model with stable codes, health-check primitives | packages | FT-002, FT-007, FT-008 | FR-001, FR-002 | TC-001, TC-005, TC-006 | M1 | TASK-001 | High | TBD |
-| TASK-003 | `packages/contracts`: JSON Schemas for configuration, error body, status and dataset version; generated Go types with an out-of-date check; error code list | packages | FT-004, FT-008 | FR-002 | TC-005 | M1 | TASK-001 | High | TBD |
-| TASK-004 | Migrations for `dataset_versions` and the initial identity model (applications, agents, credentials, audit records), with row-level isolation by application (ADR-007) | packages | FT-009, FT-012 | FR-003, FR-005 | TC-003, TC-007 | M1 | TASK-002 | High | TBD |
-| TASK-005 | `infra/compose`: Compose bundle with PostGIS, Redis and the pipeline on a private network; pinned images, health checks, persistent volumes, secrets as files; no database or Redis port published outside the host | infra | Platform | FR-032 | TC-012 | M1 | TASK-001 | High | TBD |
-| TASK-006 | Pipeline service: container image, `migrate up` and `health` commands (PostGIS, Redis, PostGIS extensions) | pipeline | FT-007 | FR-002 | TC-006 | M1 | TASK-002, TASK-003, TASK-004 | High | TBD |
-| TASK-007 | Pipeline dataset import: download with resume, checksum verification, PBF validation (counts, bounding box), atomic version record; stable errors and no partial version | pipeline | FT-009, FT-011, FT-012, FT-013 | FR-003 | TC-008, TC-009, TC-010 | M1 | TASK-006 | High | TBD |
-| TASK-008 | Synthetic dataset: a small generated town (roads with one-way and restrictions, addresses, POIs) committed under `fixtures/`, with its generator, imported offline | pipeline | FT-010 | FR-003 | TC-007 | M1 | TASK-006 | High | TBD |
-| TASK-009 | CLI foundation: command tree, global flags (`--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile`), exit codes, structured errors, shell completion, machine-readable command docs | cli | FT-008 | FR-002 | TC-005 | M1 | TASK-002, TASK-003 | High | TBD |
-| TASK-010 | `starpath init`, `config validate` and `doctor` | cli | FT-001, FT-002 | FR-001 | TC-001, TC-002 | M1 | TASK-009, TASK-005 | High | TBD |
-| TASK-011 | `starpath up`, `status`, `logs` and `down` over Docker Compose, with migrations on `up` | cli | FT-003, FT-004, FT-005, FT-006 | FR-001, FR-002 | TC-003, TC-004, TC-005, TC-006 | M1 | TASK-010, TASK-006 | High | TBD |
-| TASK-012 | `starpath data import`, `data versions` and `data validate` | cli | FT-009, FT-010, FT-011, FT-012, FT-013 | FR-003 | TC-007, TC-008, TC-009, TC-010 | M1 | TASK-011, TASK-007, TASK-008 | High | TBD |
-| TASK-013 | Smoke test suite (`task smoke`): clean start with the synthetic dataset, no AI provider; setup and troubleshooting runbook | repo | Platform | Platform | TC-000, TC-011 | M1 | TASK-012 | High | TBD |
+| TASK-001 | Go workspace, Taskfile, lint configuration, `.gitignore`, editor settings; CI, Dependabot and docker-compose renamed from `.example` and working | repo | Platform | Platform | TC-000 | M1 | None | High | [#3](https://github.com/Bankole2000/starpath/issues/3) |
+| TASK-002 | `packages/core`: configuration loading and validation, structured JSON logging with request IDs, error model with stable codes, health-check primitives | packages | FT-002, FT-007, FT-008 | FR-001, FR-002 | TC-001, TC-005, TC-006 | M1 | TASK-001 | High | [#4](https://github.com/Bankole2000/starpath/issues/4) |
+| TASK-003 | `packages/contracts`: JSON Schemas for configuration, error body, status and dataset version; generated Go types with an out-of-date check; error code list | packages | FT-004, FT-008 | FR-002 | TC-005 | M1 | TASK-001 | High | [#5](https://github.com/Bankole2000/starpath/issues/5) |
+| TASK-004 | Migrations for `dataset_versions` and the initial identity model (applications, agents, credentials, audit records), with row-level isolation by application (ADR-007) | packages | FT-009, FT-012 | FR-003, FR-005 | TC-003, TC-007 | M1 | TASK-002 | High | [#6](https://github.com/Bankole2000/starpath/issues/6) |
+| TASK-005 | `infra/compose`: Compose bundle with PostGIS, Redis and the pipeline on a private network; pinned images, health checks, persistent volumes, secrets as files; no database or Redis port published outside the host | infra | Platform | FR-032 | TC-012 | M1 | TASK-001 | High | [#7](https://github.com/Bankole2000/starpath/issues/7) |
+| TASK-006 | Pipeline service: container image, `migrate up` and `health` commands (PostGIS, Redis, PostGIS extensions) | pipeline | FT-007 | FR-002 | TC-006 | M1 | TASK-002, TASK-003, TASK-004 | High | [#8](https://github.com/Bankole2000/starpath/issues/8) |
+| TASK-007 | Pipeline dataset import: download with resume, checksum verification, PBF validation (counts, bounding box), atomic version record; stable errors and no partial version | pipeline | FT-009, FT-011, FT-012, FT-013 | FR-003 | TC-008, TC-009, TC-010 | M1 | TASK-006 | High | [#9](https://github.com/Bankole2000/starpath/issues/9) |
+| TASK-008 | Synthetic dataset: a small generated town (roads with one-way and restrictions, addresses, POIs) committed under `fixtures/`, with its generator, imported offline | pipeline | FT-010 | FR-003 | TC-007 | M1 | TASK-006 | High | [#10](https://github.com/Bankole2000/starpath/issues/10) |
+| TASK-009 | CLI foundation: command tree, global flags (`--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile`), exit codes, structured errors, shell completion, machine-readable command docs | cli | FT-008 | FR-002 | TC-005 | M1 | TASK-002, TASK-003 | High | [#11](https://github.com/Bankole2000/starpath/issues/11) |
+| TASK-010 | `starpath init`, `config validate` and `doctor` | cli | FT-001, FT-002 | FR-001 | TC-001, TC-002 | M1 | TASK-009, TASK-005 | High | [#12](https://github.com/Bankole2000/starpath/issues/12) |
+| TASK-011 | `starpath up`, `status`, `logs` and `down` over Docker Compose, with migrations on `up` | cli | FT-003, FT-004, FT-005, FT-006 | FR-001, FR-002 | TC-003, TC-004, TC-005, TC-006 | M1 | TASK-010, TASK-006 | High | [#13](https://github.com/Bankole2000/starpath/issues/13) |
+| TASK-012 | `starpath data import`, `data versions` and `data validate` | cli | FT-009, FT-010, FT-011, FT-012, FT-013 | FR-003 | TC-007, TC-008, TC-009, TC-010 | M1 | TASK-011, TASK-007, TASK-008 | High | [#14](https://github.com/Bankole2000/starpath/issues/14) |
+| TASK-013 | Smoke test suite (`task smoke`): clean start with the synthetic dataset, no AI provider; setup and troubleshooting runbook | repo | Platform | Platform | TC-000, TC-011 | M1 | TASK-012 | High | [#15](https://github.com/Bankole2000/starpath/issues/15) |
 
 ## Planning rules
 - Plan only the next useful milestone in detail; split large tasks. FEATURES.md is the whole map; tasks are created only for the next slice.
