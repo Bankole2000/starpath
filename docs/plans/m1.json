@@ -1,0 +1,209 @@
+{
+  "milestone": "M1",
+  "journeys": {
+    "J-01": {
+      "outcome": "An operator or agent installs, diagnoses, starts, inspects and stops a Starpath deployment from the CLI, with machine-readable output.",
+      "contract": "M1 wave contract in docs/ROADMAP.md: starpath.yaml schema, error body, exit codes, status output, pipeline commands.",
+      "questions": "None"
+    },
+    "J-02": {
+      "outcome": "An operator or agent imports a verified regional or synthetic dataset as an immutable dataset version and inspects it.",
+      "contract": "M1 wave contract in docs/ROADMAP.md: dataset version schema, pipeline data commands, error codes, database schema.",
+      "questions": "None"
+    },
+    "Platform": {
+      "outcome": "Toolchain, CI, deployment bundle and smoke tests that every M1 journey relies on.",
+      "contract": "M1 wave contract in docs/ROADMAP.md.",
+      "questions": "None"
+    }
+  },
+  "tasks": [
+    {
+      "key": "TASK-001",
+      "title": "Go workspace, Taskfile, lint config and CI enabled",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [],
+      "labels": [
+        "type:chore",
+        "app:repo"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-001 / Platform\n\n## App\nrepo\n\n## Objective and context\nGive every later M1 task a working toolchain: one Go workspace, cross-platform task runner and CI that runs per app. ADR-001 and ADR-003 in docs/TECHNICAL.md.\n\n## Requirements\n- `go.work` at the repository root (Go version: current stable, verified and pinned in the workspace and each module)\n- `Taskfile.yml` with `test`, `lint`, `build`, `generate`, `generate:check` and `smoke` tasks that loop over the Go modules in the workspace\n- `.golangci.yml` with the repository lint configuration; `.gitignore` for Go, Node, `bin/`, `.env`, deployment `secrets/` and `docker-compose.override.yml`; `.editorconfig`\n- Rename `.github/workflows/ci.yml.example` to `ci.yml`, `.github/dependabot.yml.example` to `dependabot.yml` and `docker-compose.yml.example` to `docker-compose.yml`; keep only the jobs, ecosystems and services whose apps exist (cli, pipeline, packages, infra), with PostGIS and Redis on 127.0.0.1:15432 and 127.0.0.1:16379\n- README Commands and Local development updated to match the real commands\n\n## Acceptance criteria\n- [ ] `task test`, `task lint` and `task build` run on Linux, macOS and Windows with an empty workspace and succeed\n- [ ] CI runs on the PR, with the `ci-ok` job passing\n- [ ] `docker compose up -d` starts PostGIS and Redis on 127.0.0.1 only\n\n## Out of scope and constraints\nNo application code; the release workflow stays `.example` until the first CLI release.\n\n## Dependencies\nNone\n\n## Testing\nRun each task locally on at least Windows (Git Bash) and Linux (CI); report results in the PR.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-002",
+      "title": "packages/core: config, logging, errors and health checks",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-001"
+      ],
+      "labels": [
+        "type:feature",
+        "app:packages"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-002 / FT-002, FT-007, FT-008 / FR-001, FR-002 / TC-001, TC-005, TC-006\n\n## App\npackages\n\n## Objective and context\nShared Go building blocks that the CLI and pipeline use so that configuration, errors, exit codes, logs and health checks behave identically everywhere (FR-005, FR-031).\n\n## Requirements\n- Create `packages/core` from `templates/package/` (AGENTS.md: consumers cli, pipeline; later gateway, mcp, tracking)\n- `config`: load `starpath.yaml` plus `STARPATH_*` environment overrides; validate against `packages/contracts` config schema; report every error with its path\n- `log`: `slog` JSON handler with service, version and request ID; redaction of secrets and of coordinates beyond `LOG_COORDINATE_DECIMALS` (default 3)\n- `errs`: error type with stable code, message, hint and details; mapping to the CLI exit codes in the M1 wave contract in docs/ROADMAP.md\n- `health`: dependency checks for PostgreSQL and Redis with timeouts, producing the status service entry of the M1 wave contract in docs/ROADMAP.md\n\n## Acceptance criteria\n- [ ] Invalid configuration yields one error per problem with its YAML path (unit tests)\n- [ ] Secrets and precise coordinates never appear in log output (unit tests with known secrets)\n- [ ] Each error code maps to the documented exit code (table test)\n- [ ] Health checks report unhealthy within their timeout when PostgreSQL or Redis is unreachable\n\n## Out of scope and constraints\nNo authorization (`authz` arrives in M2). No store or migrations (TASK-004).\n\n## Dependencies\nTASK-001. Uses the schemas of TASK-003 through the wave contract; until TASK-003 merges, validate against the contract as written in docs/ROADMAP.md.\n\n## Testing\nUnit tests for each module; integration test of health checks against the CI PostGIS and Redis.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-003",
+      "title": "packages/contracts: JSON Schemas, error codes and generated Go types",
+      "priority": "High",
+      "complexity": "Small",
+      "blockedBy": [
+        "TASK-001"
+      ],
+      "labels": [
+        "type:feature",
+        "app:packages"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-003 / FT-004, FT-008 / FR-002 / TC-005\n\n## App\npackages\n\n## Objective and context\nOne source for every M1 interface shape so the CLI and pipeline cannot drift apart (ADR-009).\n\n## Requirements\n- Create `packages/contracts` from `templates/package/`\n- JSON Schema 2020-12 files `schemas/config.v1.json`, `error.v1.json`, `status.v1.json`, `dataset-version.v1.json` exactly as in the M1 wave contract in docs/ROADMAP.md\n- `errors.md` listing every M1 error code with meaning, hint and exit code\n- Go types generated into `gen/` by `task generate`, which writes its own output files; `task generate:check` fails when they are out of date\n\n## Acceptance criteria\n- [ ] Schemas validate the examples in `examples/` and reject invalid ones (tests)\n- [ ] `task generate:check` passes on a clean checkout and fails after a schema edit without regeneration\n- [ ] Every error code used in M1 is listed in `errors.md`\n\n## Out of scope and constraints\nNo OpenAPI or MCP schemas yet (M2).\n\n## Dependencies\nTASK-001\n\n## Testing\nSchema tests with valid and invalid examples; generator check in CI.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-004",
+      "title": "Migrations for dataset versions and the initial identity model",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-002"
+      ],
+      "labels": [
+        "type:feature",
+        "app:packages"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-004 / FT-009, FT-012 / FR-003, FR-005 / TC-003, TC-007\n\n## App\npackages\n\n## Objective and context\nThe M1 database schema: dataset versions, and the identity model starpath.md asks M1 to define (used from M2). ADR-007, ADR-010.\n\n## Requirements\n- `packages/core/store`: pgx connection helper and goose migrations embedded with `embed.FS`\n- Tables `dataset_versions`, `applications`, `agents`, `credentials`, `audit_records` as in docs/TECHNICAL.md, Domain and data model; PostGIS extension enabled\n- Row-level security policies on application-owned tables keyed on `current_setting('starpath.application_id')`; `audit_records` INSERT and SELECT only for the application role\n- A transaction helper that sets the application ID for the transaction\n\n## Acceptance criteria\n- [ ] Migrations apply to an empty database and are idempotent on re-run\n- [ ] A test inserts rows for two applications and proves each sees only its own through RLS\n- [ ] UPDATE and DELETE on `audit_records` fail for the application role\n\n## Out of scope and constraints\nNo identity API or CLI commands (M2). Migrations must stay additive once released.\n\n## Dependencies\nTASK-002\n\n## Testing\nIntegration tests against the CI PostGIS service.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-005",
+      "title": "infra/compose: deployment bundle with PostGIS, Redis and pipeline",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-001"
+      ],
+      "labels": [
+        "type:chore",
+        "app:infra"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-005 / Platform / FR-032 / TC-012\n\n## App\ninfra\n\n## Objective and context\nThe Docker Compose deployment bundle the CLI writes out and starts (ADR-002).\n\n## Requirements\n- Create `infra/` from `templates/infra/`; `infra/compose/compose.yaml`, `.env.example` and `starpath.example.yaml`\n- Services `postgres` (PostGIS), `redis` and `pipeline` on a private network, images pinned by digest (verify current versions and the Redis licence first), health checks, named volumes for database and `data/`\n- Passwords as Compose secrets read from `secrets/` files; no database or Redis port published on the host\n- `restart: unless-stopped` for the deployment bundle (the dev `docker-compose.yml` keeps `no`)\n\n## Acceptance criteria\n- [ ] `docker compose config --quiet` passes in CI\n- [ ] With the bundle running, the host publishes no PostGIS or Redis port (TC-012)\n- [ ] No secret value appears in `compose.yaml` or the example files\n\n## Out of scope and constraints\nNo Valhalla, tiles, geocoder or gateway services (later milestones). No cloud resources.\n\n## Dependencies\nTASK-001\n\n## Testing\nCI validation job; manual check of published ports reported in the PR.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-006",
+      "title": "Pipeline service: image, migrate and health commands",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-002",
+        "TASK-003",
+        "TASK-004"
+      ],
+      "labels": [
+        "type:feature",
+        "app:pipeline"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-006 / FT-007 / FR-002 / TC-006\n\n## App\npipeline\n\n## Objective and context\nThe pipeline worker exists, can migrate the database and reports its health including dependencies.\n\n## Requirements\n- `apps/pipeline` exists with its AGENTS.md, CHANGELOG.md and example configuration (from `templates/app/`); add the Go module\n- `cmd/pipeline` with `migrate up` and `health`, each printing one JSON document on stdout (the M1 wave contract in docs/ROADMAP.md) and logs on stderr\n- Dockerfile building a small non-root image\n- Health covers PostgreSQL, PostGIS extension, Redis and the data directory\n\n## Acceptance criteria\n- [ ] `pipeline migrate up` applies all migrations and reports the current version\n- [ ] `pipeline health` exits 4 and names the failing check when Redis is down (TC-006)\n- [ ] Output validates against the contract schemas\n\n## Out of scope and constraints\nNo dataset commands (TASK-007).\n\n## Dependencies\nTASK-002, TASK-003, TASK-004\n\n## Testing\nUnit tests for command output; integration tests with PostGIS and Redis in CI.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-007",
+      "title": "Pipeline dataset import, versions and validation",
+      "priority": "High",
+      "complexity": "Large",
+      "blockedBy": [
+        "TASK-006"
+      ],
+      "labels": [
+        "type:feature",
+        "app:pipeline"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-007 / FT-009, FT-011, FT-012, FT-013 / FR-003 / TC-008, TC-009, TC-010\n\n## App\npipeline\n\n## Objective and context\nImport a configurable regional OSM extract as an immutable, verified dataset version (ADR-008).\n\n## Requirements\n- `data import --source-url URL --checksum-url URL` (defaults from configuration): download with resume and `DATASET_DOWNLOAD_TIMEOUT` (default 2h), SHA-256/MD5 verification against the published checksum\n- PBF validation with paulmach/osm: node, way and relation counts and bounding box; empty extracts rejected\n- Atomic write: file verified, moved into `data/sources/<id>.osm.pbf`, then the row inserted in one transaction; nothing left behind on failure\n- `data versions` and `data validate <id>` commands\n- Error codes DATASET_DOWNLOAD_FAILED, DATASET_CHECKSUM_MISMATCH, DATASET_INVALID, DATASET_EMPTY, DATASET_ALREADY_IMPORTED, DATASET_NOT_FOUND\n\n## Acceptance criteria\n- [ ] TC-008: import from a local HTTP fixture server records every field; an interrupted download resumes to the same checksum\n- [ ] TC-009: wrong checksum, truncated and empty files fail with their codes and leave no row or file\n- [ ] TC-010: versions lists the import; validate detects a corrupted stored file\n\n## Out of scope and constraints\nNo graph, tile or index builds (M3–M5). Tests never download from the internet.\n\n## Dependencies\nTASK-006\n\n## Testing\nUnit tests with `httptest` fixture server; integration tests against PostGIS.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-008",
+      "title": "Synthetic dataset and generator",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-006"
+      ],
+      "labels": [
+        "type:feature",
+        "app:pipeline"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-008 / FT-010 / FR-003 / TC-007\n\n## App\npipeline\n\n## Objective and context\nA small, offline, synthetic town for development, tests and smoke checks; no real data.\n\n## Requirements\n- A generator (Go, under `apps/pipeline/cmd/synthgen`) writing a small OSM PBF: a road grid with one-way streets, a turn restriction, a height-limited road, addresses, entrances and a few POIs\n- The generated file and its checksum committed under `fixtures/synthetic/`, with a README describing what it contains for later routing and geocoding fixtures\n- `pipeline data import --synthetic` imports it offline with licence `CC0-1.0 (synthetic)`\n\n## Acceptance criteria\n- [ ] TC-007: offline import records one version with the fixture's checksum and bounding box\n- [ ] Re-running the generator reproduces the committed file byte for byte\n\n## Out of scope and constraints\nNo real place names or coordinates of real people's homes.\n\n## Dependencies\nTASK-006\n\n## Testing\nGenerator determinism test; import integration test.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-009",
+      "title": "CLI foundation: command tree, global flags, output and exit codes",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-002",
+        "TASK-003"
+      ],
+      "labels": [
+        "type:feature",
+        "app:cli"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-009 / FT-008 / FR-002 / TC-005\n\n## App\ncli\n\n## Objective and context\nThe `starpath` binary with the conventions in docs/DESIGN.md that every command shares.\n\n## Requirements\n- `apps/cli` exists with its AGENTS.md (from `templates/app/`); add the Go module and a Cobra command tree with `version`, `completion` and `docs --json` (machine-readable command documentation)\n- Global flags: `--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile`, `--config`\n- Output helpers: exactly one JSON document on stdout with `--json`, diagnostics on stderr, no colour without a TTY or with NO_COLOR\n- Errors printed as the contract error body and mapped to exit codes; prompts only on a TTY without `--non-interactive`\n\n## Acceptance criteria\n- [ ] TC-005 for `version` and an invalid command\n- [ ] Golden-file tests for `--help` and `docs --json`\n- [ ] Builds for linux, darwin and windows (amd64, arm64) in CI\n\n## Out of scope and constraints\nNo deployment commands (TASK-010, TASK-011). No remote profiles (M2).\n\n## Dependencies\nTASK-002, TASK-003\n\n## Testing\nUnit and golden-file tests; cross-compilation in CI.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-010",
+      "title": "starpath init, config validate and doctor",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-009",
+        "TASK-005"
+      ],
+      "labels": [
+        "type:feature",
+        "app:cli"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-010 / FT-001, FT-002 / FR-001 / TC-001, TC-002\n\n## App\ncli\n\n## Objective and context\nAn operator can create a deployment and find out what is wrong with the host or configuration before starting it.\n\n## Requirements\n- `init [--name] [--dir] [--force]`: writes `starpath.yaml`, `compose.yaml` (embedded from infra/compose) and `secrets/` with generated passwords (mode 0600 where the OS supports it); refuses to overwrite without `--force`\n- `config validate`: schema validation with every error and its path; exit 2 on errors\n- `doctor`: Docker running, Compose v2 present, required ports free, free disk and memory against configurable minimums, configuration valid; each problem with a fix; exit 3 for Docker or Compose problems, 1 for others\n\n## Acceptance criteria\n- [ ] TC-001 passes\n- [ ] TC-002 passes, with a fake Docker runner in unit tests\n- [ ] `--json` output validates against the contract schemas\n\n## Out of scope and constraints\nDoes not start anything (TASK-011).\n\n## Dependencies\nTASK-009, TASK-005\n\n## Testing\nUnit tests with a fake command runner and temp directories; one integration test on a CI runner with Docker.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-011",
+      "title": "starpath up, status, logs and down",
+      "priority": "High",
+      "complexity": "Large",
+      "blockedBy": [
+        "TASK-010",
+        "TASK-006"
+      ],
+      "labels": [
+        "type:feature",
+        "app:cli"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-011 / FT-003, FT-004, FT-005, FT-006 / FR-001, FR-002 / TC-003, TC-004, TC-005, TC-006\n\n## App\ncli\n\n## Objective and context\nStart, inspect and stop a deployment from the CLI in local bootstrap mode.\n\n## Requirements\n- `up [--wait] [--timeout]`: `docker compose up -d`, then `pipeline migrate up`, then waits for every health check; on failure names the service and shows its last log lines\n- `status`: per-service state, health, version and checks from Compose and `pipeline health`; exit 4 when anything is unhealthy\n- `logs <service> [--follow] [--since]`: passes through structured logs\n- `down`: stops services, keeps volumes; `down --volumes` only with confirmation (and never in `--non-interactive` without `--yes`)\n\n## Acceptance criteria\n- [ ] TC-003, TC-004, TC-005 and TC-006 pass in CI with Docker\n- [ ] `status --json` validates against `status.v1.json`\n\n## Out of scope and constraints\nNo `upgrade` (M2), no remote mode (M2).\n\n## Dependencies\nTASK-010, TASK-006\n\n## Testing\nUnit tests with a fake runner; end-to-end tests in CI with Docker.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-012",
+      "title": "starpath data import, versions and validate",
+      "priority": "High",
+      "complexity": "Medium",
+      "blockedBy": [
+        "TASK-011",
+        "TASK-007",
+        "TASK-008"
+      ],
+      "labels": [
+        "type:feature",
+        "app:cli"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-012 / FT-009, FT-010, FT-011, FT-012, FT-013 / FR-003 / TC-007, TC-008, TC-009, TC-010\n\n## App\ncli\n\n## Objective and context\nOperators and agents import and inspect datasets from the CLI.\n\n## Requirements\n- `data import [--synthetic] [--source-url] [--checksum-url] [--if-absent]`, `data versions`, `data validate <id>`, each running the pipeline command through `docker compose run --rm pipeline … --json`\n- Progress on stderr; the pipeline's JSON result or error body relayed unchanged on stdout with `--json`, and as a summary otherwise\n\n## Acceptance criteria\n- [ ] TC-007 to TC-010 pass through the CLI\n- [ ] The CLI decodes recorded pipeline outputs with the generated contract types (contract test)\n\n## Out of scope and constraints\nNo build, publish or rollback (M3, M7).\n\n## Dependencies\nTASK-011, TASK-007, TASK-008\n\n## Testing\nContract tests with recorded outputs; end-to-end tests in CI.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    },
+    {
+      "key": "TASK-013",
+      "title": "Smoke test suite and setup runbook",
+      "priority": "High",
+      "complexity": "Small",
+      "blockedBy": [
+        "TASK-012"
+      ],
+      "labels": [
+        "type:test",
+        "app:repo"
+      ],
+      "body": "## Task key, feature, requirement and test IDs\nTASK-013 / Platform / TC-000, TC-011\n\n## App\nrepo\n\n## Objective and context\nProve the M1 acceptance check end to end and document it.\n\n## Requirements\n- `task smoke`: build the CLI and pipeline image, `init` in a temp directory, `doctor`, `up`, `data import --synthetic`, `status --json`, `down`, `up`, `data versions`, `down`\n- CI job running the smoke suite on PRs touching apps/cli, apps/pipeline, packages/ or infra/, with no AI provider configured\n- `docs/runbooks/setup.md` and `docs/runbooks/troubleshooting.md` from the real commands; ROADMAP M1 checklist ticked where done\n\n## Acceptance criteria\n- [ ] TC-011 passes in CI\n- [ ] TC-000 steps are written in the README and work on a fresh clone (the owner confirms)\n\n## Out of scope and constraints\nNo new product behaviour.\n\n## Dependencies\nTASK-012\n\n## Testing\nThe smoke suite itself; report its CI run in the PR.\n\n## Definition of done\nSee docs/TESTING.md. Human approval is recorded in the Project's Human Review field, not in this body.\n"
+    }
+  ]
+}
