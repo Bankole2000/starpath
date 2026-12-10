@@ -31,6 +31,18 @@ crash.log
 .pulumi/
 cdk.out/
 
+# Starpath deployments created in the repository for local testing (`starpath init`):
+# generated secrets and dataset data never belong in git
+secrets/
+/data/
+/deploy/
+
+# Go build and test output
+/bin/
+*.test
+*.out
+cover*.html
+
 # Dependencies
 node_modules/
 .venv/

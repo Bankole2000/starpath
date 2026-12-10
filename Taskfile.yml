@@ -1,0 +1,82 @@
+# Repository-wide commands (README, Commands; docs/TECHNICAL.md, ADR-001).
+# Needs Task v3 (https://taskfile.dev) and, for `lint`, golangci-lint v2.
+#
+# The Go tasks run in every module of the go.work workspace, so a new app or package is
+# picked up as soon as it is added with `go work use`. Commands run in Task's built-in
+# shell, so they work the same on Windows, macOS and Linux.
+version: '3'
+
+vars:
+  # One directory per line: the modules listed in go.work (none while the workspace is empty).
+  GO_MODULES:
+    sh: go list -m -f '{{"{{.Dir}}"}}' 2>/dev/null || true
+
+tasks:
+  default:
+    desc: List the available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  test:
+    desc: Run the unit tests of every Go module (TEST_FLAGS, e.g. -race, are passed to go test)
+    cmds:
+      - task: each-module
+        vars: { CMD: 'go test {{.TEST_FLAGS}} ./...' }
+
+  vet:
+    desc: Run go vet in every Go module
+    cmds:
+      - task: each-module
+        vars: { CMD: 'go vet ./...' }
+
+  lint:
+    desc: Run golangci-lint (configuration in .golangci.yml) in every Go module
+    cmds:
+      - task: each-module
+        vars: { CMD: 'golangci-lint run ./...' }
+
+  fmt:
+    desc: Format the Go code of every module
+    cmds:
+      - task: each-module
+        vars: { CMD: 'golangci-lint fmt ./...' }
+
+  build:
+    desc: Compile every Go module
+    cmds:
+      - task: each-module
+        vars: { CMD: 'go build ./...' }
+
+  generate:
+    desc: Run the generators (go generate) of every Go module; generators write their own output files
+    cmds:
+      - task: each-module
+        vars: { CMD: 'go generate ./...' }
+
+  generate:check:
+    desc: Fail if generated files are out of date
+    cmds:
+      - task: generate
+      - git diff --exit-code
+      - cmd: test -z "$(git status --porcelain --untracked-files=all)" || (git status --short && echo "Generated files are out of date or missing; run task generate and commit them." && exit 1)
+
+  smoke:
+    desc: End-to-end smoke tests of a local deployment (added by TASK-013)
+    cmds:
+      - echo "No smoke tests yet; TASK-013 adds them."
+
+  each-module:
+    internal: true
+    desc: Run CMD in every module of the workspace (skips the empty line of an empty workspace)
+    cmds:
+      - for: { var: GO_MODULES, split: "\n" }
+        cmd: '{{if trim .ITEM}}cd "{{trim .ITEM}}" && {{.CMD}}{{else}}true{{end}}'
+
+  check:
+    desc: Everything CI runs for the Go modules
+    cmds:
+      - task: lint
+      - task: vet
+      - task: test
+      - task: build

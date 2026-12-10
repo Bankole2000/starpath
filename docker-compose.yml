@@ -1,0 +1,46 @@
+# Local services for development and CI (docs/TECHNICAL.md, Local development). This is
+# not the deployment bundle: deployments use infra/compose/, written out by `starpath init`.
+#
+# - Ports are published on 127.0.0.1 only, so nothing is reachable from the network.
+# - PostGIS uses trust authentication: no password in the repository. For local use and
+#   CI only; deployments use generated secrets (docs/DEPLOYMENT.md).
+# - No automatic restarts: local containers stop when you stop them.
+# - Your own extra services go in docker-compose.override.yml, which is gitignored and
+#   loaded automatically by `docker compose`.
+#
+# Start: docker compose up -d     Stop: docker compose down     Reset data: docker compose down -v
+name: starpath-dev
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: starpath
+    ports:
+      - "127.0.0.1:15432:5432"   # an uncommon host port, so it doesn't clash with a local PostgreSQL
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/<major>/
+      - postgres-data:/var/lib/postgresql
+    restart: "no"
+    healthcheck:
+      # Over TCP: the temporary server that installs PostGIS on first boot listens only on
+      # its Unix socket, so this passes only once the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d starpath"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:16379:6379"
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

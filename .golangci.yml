@@ -1,0 +1,32 @@
+# golangci-lint v2 configuration for every Go module (README, Commands).
+# Run from a module folder (`golangci-lint run ./...`) or for all modules with `task lint`;
+# golangci-lint finds this file by searching parent folders.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose     # HTTP response bodies are closed
+    - errorlint     # errors are compared and wrapped with errors.Is/As and %w
+    - gosec         # common security problems
+    - misspell
+    - noctx         # HTTP requests and commands carry a context (timeouts, cancellation)
+    - unconvert
+    - unparam
+  settings:
+    misspell:
+      locale: US
+  exclusions:
+    generated: strict   # files marked "Code generated … DO NOT EDIT." are not linted
+    rules:
+      - path: _test\.go
+        linters: [gosec, unparam]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
