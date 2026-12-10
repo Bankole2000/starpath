@@ -78,9 +78,15 @@ Documents drafted or changed by an agent are reviewed by a human with `tools/doc
 6. Repeat until the verdict is Approved. A verdict of Approved with changes counts as approval once the agent has applied every requested change as written; the agent then sets Status to Approved.
 
 ## Local development
-- Prerequisites: Docker Engine with Compose v2; Go (version pinned in each `go.mod`, ADR-003); [Task](https://taskfile.dev) for the repository-wide commands (ADR-001); golangci-lint; Node.js 20+ (repository scripts; pnpm for the console from M4). Exact versions are pinned when M1 starts and recorded in docs/TECHNICAL.md, Components.
+- Prerequisites:
+  - Docker Engine with Compose v2.
+  - Go 1.27.5, pinned in `go.work` (ADR-003). An older local Go downloads it automatically (`GOTOOLCHAIN=auto`, the default).
+  - [Task](https://taskfile.dev) v3.55.0 for the repository-wide commands (ADR-001): `go install github.com/go-task/task/v3/cmd/task@v3.55.0`.
+  - golangci-lint v2.16.0 (the version CI uses): `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0`. Add `$(go env GOPATH)/bin` to your `PATH` for both.
+  - Node.js 20+ for the repository scripts; pnpm for the console from M4.
 - Configure: for each app, copy `apps/<app>/.env.example` to `apps/<app>/.env` and supply local values. The root `.env.example` covers repository-wide tooling only.
-- Local services: `docker compose up -d` starts the databases and services in `docker-compose.yml` (from `docker-compose.yml.example` in M0). Put your own extra services in `docker-compose.override.yml` (gitignored; Compose loads it automatically). Defaults for ports, hosts and CORS are in `docs/TECHNICAL.md`, Local development.
+- Local services: `docker compose up -d` starts PostGIS (`127.0.0.1:15432`, database `starpath`, trust authentication) and Redis (`127.0.0.1:16379`) from `docker-compose.yml`; integration tests read `STARPATH_TEST_DATABASE_URL` and `STARPATH_TEST_REDIS_URL` (root `.env.example`). Put your own extra services in `docker-compose.override.yml` (gitignored; Compose loads it automatically). This is not a Starpath deployment: deployments come from `infra/compose/` through `starpath init` and `starpath up`. Defaults for ports, hosts and CORS are in `docs/TECHNICAL.md`, Local development.
+- Go modules: each app and package is its own module in the workspace. Create one with `go mod init github.com/Bankole2000/starpath/<path>` in its folder, then `go work use ./<path>` from the root; the `task` commands pick it up automatically.
 
 ## Commands
 This section is the single source of truth for project commands. Other documents and agents refer here. Use "All apps" to check everything before a PR; use an app's block when working inside that app. There is one block per app, package with its own checks, and `infra`; add or delete blocks to match. Write N/A where a command doesn't apply. Keep the blocks separate (blank lines between them), so changes to different apps don't conflict.
@@ -98,11 +104,14 @@ This section is the single source of truth for project commands. Other documents
 
 ### All apps (repo root)
 - Install: `go work sync` (and `pnpm install` once the console exists)
-- Test: `task test`
+- Every Go check CI runs: `task check` (lint, vet, test, build)
+- Test: `task test` (`task test TEST_FLAGS=-race` where cgo is available)
 - E2E: `task smoke` (starts the stack with the synthetic dataset and runs the smoke tests; needs Docker)
 - Lint: `task lint`
 - Typecheck: N/A (Go: covered by `task build`; console: `pnpm -r typecheck` from M4)
 - Build: `task build`
+- Generated files: `task generate`, check with `task generate:check`
+- Format: `task fmt`
 
 ### cli
 - Run locally: `go run ./apps/cli/cmd/starpath --help`

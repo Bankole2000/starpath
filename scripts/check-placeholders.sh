@@ -10,6 +10,8 @@
 #   *.handlebars, *.mustache, *.njk, *.liquid, *.jinja, *.j2);
 # - api client collections (bruno/ folders), and Bruno environment references written
 #   as {{process.env.NAME}} anywhere.
+# - Taskfile.yml (Task's own Go templates) and the scripts' tests (*.test.mjs), which
+#   quote placeholders on purpose.
 # Add a project's own exclusions below rather than renaming its files.
 # Exits 1 if any placeholders remain, so it can run in CI.
 set -euo pipefail
@@ -24,6 +26,7 @@ matches=$(grep -rnIE '(^|[^$])\{\{' . \
   --exclude='*.vue' --exclude='*.svelte' --exclude='*.hbs' --exclude='*.handlebars' \
   --exclude='*.mustache' --exclude='*.njk' --exclude='*.liquid' --exclude='*.jinja' --exclude='*.j2' \
   --exclude=check-placeholders.sh --exclude=docs-bundle.js \
+  --exclude=Taskfile.yml --exclude='*.test.mjs' \
   | grep -vF '{{process.env.' || true)
 
 if [ -n "$matches" ]; then

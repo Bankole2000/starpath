@@ -1,0 +1,5 @@
+// Go workspace (docs/TECHNICAL.md, ADR-001): one module per Go app and package.
+// Each module joins with `go work use ./apps/<app>` or `go work use ./packages/<name>`
+// when it is created. The Go version is pinned here and in every go.mod (ADR-003);
+// older local toolchains download it automatically (GOTOOLCHAIN=auto).
+go 1.27.5

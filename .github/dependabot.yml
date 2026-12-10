@@ -1,0 +1,25 @@
+# Dependency updates (docs/DEPLOYMENT.md, Monitoring and maintenance). Add an entry, or a
+# directory to an existing entry, in the same PR that creates a new module, image or app.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Go modules of the go.work workspace (ADR-001). The apps' and packages' go.mod files
+  # are added by their first M1 tasks; Dependabot skips a directory until it has one.
+  - package-ecosystem: gomod
+    directories: ["/apps/cli", "/apps/pipeline", "/packages/*"]
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Images of the local development services (docker-compose.yml). The deployment bundle
+  # (/infra/compose) and the apps' Dockerfiles join when TASK-005 and TASK-006 add them.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

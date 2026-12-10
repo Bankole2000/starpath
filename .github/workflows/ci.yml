@@ -1,0 +1,267 @@
+# CI for every pull request (docs/DEPLOYMENT.md, CI/CD). The commands match the README
+# Commands section. Add a job, path filter and `ci-ok` need for each new app.
+#
+# How it works:
+# - "changes" works out which apps a PR touches. A change under packages/ or to the Go
+#   workspace and tool configuration runs every Go job.
+# - Each app job runs only when its app changed (it shows as skipped otherwise). Until an
+#   app has a go.mod (its first task adds it), its job only says so and passes.
+# - "ci-ok" runs last and fails if any job failed or was cancelled. Make "ci-ok" and
+#   "risk-gate" the ONLY required status checks: requiring app jobs directly would block
+#   PRs whose app jobs were skipped.
+# - Full builds, signing and image pushes belong in release.yml (tags only).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOLANGCI_LINT_VERSION: v2.16.0   # keep in step with README, Local development
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      cli: ${{ steps.filter.outputs.cli }}
+      pipeline: ${{ steps.filter.outputs.pipeline }}
+      packages: ${{ steps.filter.outputs.packages }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          # Files that affect every Go app: shared packages, the workspace and tool config.
+          filters: |
+            shared: &shared
+              - 'packages/**'
+              - 'go.work'
+              - 'go.work.sum'
+              - 'Taskfile.yml'
+              - '.golangci.yml'
+              - '.github/workflows/ci.yml'
+            cli:
+              - *shared
+              - 'apps/cli/**'
+              - 'infra/compose/**'   # embedded in the CLI by `starpath init`
+            pipeline:
+              - *shared
+              - 'apps/pipeline/**'
+              - 'fixtures/**'
+            packages:
+              - *shared
+            infra:
+              - 'infra/**'
+
+  repo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Report-only for now (owner's decision, TASK-001 #3): the remaining placeholders are
+      # approval lines of documents still in review and owner decisions (CLI signing, the
+      # GitHub Project). Make this step blocking again (plain `bash scripts/check-placeholders.sh`)
+      # once they are filled.
+      - name: Check for unfilled template placeholders (report-only)
+        run: |
+          if ! bash scripts/check-placeholders.sh; then
+            echo "::warning title=Unfilled placeholders::Report-only until the owner approves PRD, TECHNICAL, TESTING and DESIGN and decides CLI signing and the GitHub Project; then make this step blocking again."
+          fi
+      # ubuntu-latest ships Node, which these scripts need (no dependencies).
+      - name: Agent workflow scripts
+        run: node --test scripts/test/*.test.mjs
+      - name: Check features (FEATURES.md references, PRD links, generated parts)
+        run: node scripts/check-features.mjs
+
+  # The CLI (Go). Cross-compiles for every OS on Linux; signed binaries are built in release.yml.
+  cli:
+    needs: changes
+    if: needs.changes.outputs.cli == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/cli
+    steps:
+      - uses: actions/checkout@v7
+      - id: mod
+        working-directory: .
+        run: |
+          if [ -f apps/cli/go.mod ]; then echo "exists=true" >> "$GITHUB_OUTPUT"
+          else echo "apps/cli has no go.mod yet (TASK-009 adds it); nothing to check."; fi
+      - if: steps.mod.outputs.exists == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - if: steps.mod.outputs.exists == 'true'
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: apps/cli
+      - if: steps.mod.outputs.exists == 'true'
+        run: go vet ./...
+      - if: steps.mod.outputs.exists == 'true'
+        run: go test -race ./...
+      - if: steps.mod.outputs.exists == 'true'
+        name: Build for every supported OS and architecture
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            echo "::group::$target"
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./...
+            echo "::endgroup::"
+          done
+
+  # The dataset pipeline (Go worker). Integration tests use PostGIS and Redis.
+  pipeline:
+    needs: changes
+    if: needs.changes.outputs.pipeline == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Trust authentication: no password sits in the repository; the ports only listen
+    # inside the runner. Images match docker-compose.yml.
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d starpath" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['127.0.0.1:16379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
+      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:16379/0
+    defaults:
+      run:
+        working-directory: apps/pipeline
+    steps:
+      - uses: actions/checkout@v7
+      - id: mod
+        working-directory: .
+        run: |
+          if [ -f apps/pipeline/go.mod ]; then echo "exists=true" >> "$GITHUB_OUTPUT"
+          else echo "apps/pipeline has no go.mod yet (TASK-006 adds it); nothing to check."; fi
+      - if: steps.mod.outputs.exists == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - if: steps.mod.outputs.exists == 'true'
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: apps/pipeline
+      - if: steps.mod.outputs.exists == 'true'
+        run: go vet ./...
+      - if: steps.mod.outputs.exists == 'true'
+        run: go test -race ./...
+      - if: steps.mod.outputs.exists == 'true'
+        run: go build ./...
+      - if: steps.mod.outputs.exists == 'true' && hashFiles('apps/pipeline/Dockerfile') != ''
+        name: Build the container image
+        run: docker build -t starpath-pipeline:ci .
+
+  # Shared packages (packages/core, packages/contracts): every Go module under packages/,
+  # plus the check that generated files are current. Consumers' jobs run too (shared filter).
+  packages:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:15432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d starpath" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['127.0.0.1:16379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
+      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:16379/0
+    steps:
+      - uses: actions/checkout@v7
+      - id: mods
+        run: |
+          mods=$(find packages -mindepth 2 -maxdepth 2 -name go.mod -printf '%h\n' 2>/dev/null | sort | tr '\n' ' ')
+          echo "list=$mods" >> "$GITHUB_OUTPUT"
+          [ -n "$mods" ] || echo "No Go packages yet (TASK-002 and TASK-003 add them); nothing to check."
+      - if: steps.mods.outputs.list != ''
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - if: steps.mods.outputs.list != ''
+        name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
+      - if: steps.mods.outputs.list != ''
+        name: Lint, vet, test and build each package
+        env:
+          MODS: ${{ steps.mods.outputs.list }}
+        run: |
+          for m in $MODS; do
+            echo "::group::$m"
+            (cd "$m" && golangci-lint run ./... && go vet ./... && go test -race ./... && go build ./...)
+            echo "::endgroup::"
+          done
+      - if: steps.mods.outputs.list != ''
+        uses: go-task/setup-task@v2
+        with:
+          version: 3.55.0
+      - if: steps.mods.outputs.list != ''
+        name: Generated files are current
+        run: task generate:check
+
+  # The Docker Compose deployment bundle (ADR-002). No cloud credentials; nothing is applied.
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate the Compose bundle
+        run: |
+          if [ ! -f infra/compose/compose.yaml ]; then
+            echo "infra/compose/compose.yaml doesn't exist yet (TASK-005 adds it); nothing to check."
+            exit 0
+          fi
+          docker compose -f infra/compose/compose.yaml --env-file infra/compose/.env.example config --quiet
+      - name: Validate the development services
+        run: docker compose -f docker-compose.yml config --quiet
+
+  ci-ok:
+    if: always()
+    needs: [changes, repo, cli, pipeline, packages, infra]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          if ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}; then
+            echo "One or more jobs failed or were cancelled."
+            exit 1
+          fi
+          echo "All jobs passed or were skipped."
