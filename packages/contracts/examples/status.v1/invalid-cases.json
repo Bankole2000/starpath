@@ -1,0 +1,5 @@
+[
+  { "description": "unknown health value", "expectPaths": ["/services/0/health"], "document": { "deployment": "a", "healthy": true, "services": [ { "name": "redis", "state": "running", "health": "ok", "checks": [] } ] } },
+  { "description": "check without ok", "expectPaths": ["/services/0/checks/0"], "document": { "deployment": "a", "healthy": true, "services": [ { "name": "redis", "state": "running", "health": "healthy", "checks": [ { "name": "ping" } ] } ] } },
+  { "description": "missing healthy", "expectPaths": [""], "document": { "deployment": "a", "services": [] } }
+]

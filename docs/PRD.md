@@ -1,8 +1,8 @@
 # Product Requirements Document
 
-Status: In review | Owner: @Bankole2000 | Version: 0.2 | Last updated: 2026-12-10
+Status: In review | Owner: @Bankole2000 | Version: 0.3 | Last updated: 2026-12-11
 References: FEATURES.md (users U-, resources R-, surfaces S-, journeys J-, features FT-), [starpath.md](../starpath.md) (the project specification)
-<!-- review:focus OBJ-001, OBJ-003, FR-005, FR-031, BR-003, BR-006, BR-010, NFR-001, NFR-004, "Open decisions" -->
+<!-- review:focus OBJ-001, OBJ-003, FR-005, FR-031, BR-003, BR-006, BR-010, NFR-001, NFR-004, "Open decisions", "Internal application (U-03)", "The regional extract", "Client tokens" -->
 
 FEATURES.md feeds this document. When features are approved or changed there, the requirements below are updated to match, and each requirement lists the features it covers. [starpath.md](../starpath.md) is the authoritative specification; this document restates it as numbered, testable requirements and adds nothing it doesn't say, except where marked as a proposal for review.
 
@@ -18,7 +18,7 @@ The user list (U-) lives in FEATURES.md.
 
 - **Platform operator (U-01)** installs and runs a deployment, manages applications, agents, credentials and datasets. Needs reproducible setup, clear diagnostics and safe upgrades, backups and rollbacks.
 - **Application developer (U-02)** integrates a product. Needs stable contracts, documentation, SDKs and a sandbox.
-- **Internal application (U-03)** calls Starpath at runtime. Needs fast, correct routes, maps, places and tracking within its own scopes, and isolation from other applications.
+- **Internal application (U-03)** calls Starpath at runtime. Needs fast, correct routes, maps, places and tracking within its own scopes, and isolation from other applications. The first two are the owner's Chitty Logistics (ride-hailing) and RaveConnect Logistics (deliveries), both in Nigeria (TECHNICAL.md, Internal applications).
 - **AI agent (U-04)** discovers and invokes capabilities through MCP or the CLI. Needs machine-readable discovery, predictable errors and approval gates for sensitive actions; never more access than its scopes.
 - **Data editor (U-05)** maintains geographical data. Needs editing, validation, review and rollback.
 - **Tracked device (U-06)** sends positions for a consented session.
@@ -133,7 +133,8 @@ Resources (R-) in FEATURES.md are the main glossary terms.
 - Job queue for workflows and scheduled jobs. Owner: @Bankole2000. Needed by: M10 planning (scheduled jobs before that run on the pipeline's scheduler).
 - Traffic data source, if any. Owner: @Bankole2000. Needed by: M9 planning.
 - Service objectives (NFR-001). Owner: @Bankole2000. Needed by: after M3 and M6 load tests.
-- The regional extract for the first real deployment (region and source mirror). Owner: @Bankole2000. Needed by: M1 acceptance on a real host; development uses the synthetic dataset.
+- The regional extract for the first real deployment: the region is Nigeria, for the first internal applications (@Bankole2000, 2026-12-11). Still open is the source mirror (drafted: Geofabrik's `africa/nigeria-latest.osm.pbf` with its published checksum). Owner: @Bankole2000. Needed by: M1 acceptance on a real host; development uses the synthetic dataset.
+- Client tokens: how an application's own browser and mobile clients load its map tiles and styles without holding the application's credential (FT-097, proposed; drafted in TECHNICAL.md, Open decisions). Owner: @Bankole2000. Needed by: M4 planning.
 
 ## Approval
 {{Human approver, date, approved revision}}

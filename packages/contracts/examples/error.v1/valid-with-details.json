@@ -1,0 +1,1 @@
+{ "error": { "code": "CONFIG_INVALID", "message": "The configuration is not valid.", "hint": "Fix each setting listed in details.problems.", "details": { "problems": [ { "path": "/deployment/name", "message": "does not match pattern" } ] } } }

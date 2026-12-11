@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json",
+  "title": "Config",
+  "description": "A deployment's starpath.yaml (docs/ROADMAP.md, M1 wave contract). Secrets never appear here: they live in the secrets/ folder beside it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deployment"],
+  "properties": {
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "Name of the deployment: lower case letters, digits and hyphens, starting with a letter. Used as the Compose project name.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "dataDir": {
+          "description": "Folder for dataset sources and built artifacts, relative to the configuration file or absolute.",
+          "type": "string",
+          "minLength": 1,
+          "default": "./data"
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bindAddress": {
+          "description": "Host address that published ports bind to. Keep 127.0.0.1 unless a reverse proxy on another interface needs them.",
+          "type": "string",
+          "minLength": 1,
+          "default": "127.0.0.1"
+        }
+      }
+    },
+    "postgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "PostgreSQL + PostGIS container image, pinned by tag or digest.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "description": "Port on the private Compose network. Never published on the host.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 5432
+        }
+      }
+    },
+    "redis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "Redis-compatible container image, pinned by tag or digest.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "description": "Port on the private Compose network. Never published on the host.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 6379
+        }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "description": "Human-readable region of the extract, e.g. \"nigeria\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceUrl": {
+          "description": "HTTPS URL of the OSM PBF extract.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "checksumUrl": {
+          "description": "URL of the extract's published checksum file (.md5 or .sha256).",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "licence": {
+          "description": "Licence of the source data, e.g. \"ODbL-1.0\".",
+          "type": "string",
+          "minLength": 1,
+          "default": "ODbL-1.0"
+        }
+      }
+    },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["debug", "info", "warn", "error"],
+          "default": "info"
+        }
+      }
+    }
+  }
+}

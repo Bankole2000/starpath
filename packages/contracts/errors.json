@@ -1,0 +1,36 @@
+{
+  "description": "Every Starpath error code (docs/TECHNICAL.md, Error handling). Codes are stable: never rename one or change its meaning; add new ones instead. `task generate` writes errors.md and gen/errors.go from this file.",
+  "exitCodes": [
+    { "code": 0, "meaning": "Success" },
+    { "code": 1, "meaning": "General failure" },
+    { "code": 2, "meaning": "Usage error or invalid configuration" },
+    { "code": 3, "meaning": "A dependency (Docker, Docker Compose) is missing or unusable" },
+    { "code": 4, "meaning": "A service is unhealthy or unreachable" },
+    { "code": 5, "meaning": "Approval required (from M2)" },
+    { "code": 6, "meaning": "Timed out" },
+    { "code": 130, "meaning": "Interrupted (Ctrl+C)" }
+  ],
+  "errors": [
+    { "code": "INTERNAL", "exitCode": 1, "message": "An unexpected error occurred.", "hint": "Run again with --verbose and report the output if it keeps happening." },
+    { "code": "USAGE_INVALID", "exitCode": 2, "message": "The command, a flag or an argument is not valid.", "hint": "Run the command with --help to see its usage." },
+    { "code": "CONFIG_NOT_FOUND", "exitCode": 2, "message": "The configuration file was not found.", "hint": "Run `starpath init`, or pass --config with the path of starpath.yaml." },
+    { "code": "CONFIG_INVALID", "exitCode": 2, "message": "The configuration is not valid.", "hint": "Fix each setting listed in details.problems, then run `starpath config validate`." },
+    { "code": "DEPLOYMENT_EXISTS", "exitCode": 1, "message": "A deployment already exists in this folder.", "hint": "Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept)." },
+    { "code": "DOCKER_UNAVAILABLE", "exitCode": 3, "message": "Docker is not installed or not running.", "hint": "Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`." },
+    { "code": "COMPOSE_UNAVAILABLE", "exitCode": 3, "message": "Docker Compose v2 is not available.", "hint": "Install the Docker Compose v2 plugin so that `docker compose version` works." },
+    { "code": "HOST_CHECK_FAILED", "exitCode": 1, "message": "The host does not meet a requirement.", "hint": "Fix each problem `starpath doctor` lists, then run it again." },
+    { "code": "SERVICE_UNHEALTHY", "exitCode": 4, "message": "A service is not healthy.", "hint": "Run `starpath status` to see which checks fail and `starpath logs <service>` for details." },
+    { "code": "DATABASE_UNAVAILABLE", "exitCode": 4, "message": "The database is not reachable.", "hint": "Run `starpath status` and check the postgres service." },
+    { "code": "REDIS_UNAVAILABLE", "exitCode": 4, "message": "Redis is not reachable.", "hint": "Run `starpath status` and check the redis service." },
+    { "code": "MIGRATION_FAILED", "exitCode": 1, "message": "A database migration failed.", "hint": "Check `starpath logs pipeline`; the database is left at the last migration that succeeded." },
+    { "code": "APPROVAL_REQUIRED", "exitCode": 5, "message": "This operation needs a human approval before it runs.", "hint": "Ask an operator to approve the request listed in details.approvalRequest (from M2)." },
+    { "code": "TIMEOUT", "exitCode": 6, "message": "The operation did not finish in time.", "hint": "Run it again with a longer --timeout, or check `starpath status`." },
+    { "code": "INTERRUPTED", "exitCode": 130, "message": "The operation was interrupted.", "hint": "Run it again; operations that write data leave nothing partial behind." },
+    { "code": "DATASET_DOWNLOAD_FAILED", "exitCode": 1, "message": "The dataset could not be downloaded.", "hint": "Check the source URL and the network; downloads resume where they stopped." },
+    { "code": "DATASET_CHECKSUM_MISMATCH", "exitCode": 1, "message": "The dataset does not match its published checksum.", "hint": "Download it again, or check that the checksum URL belongs to the same extract." },
+    { "code": "DATASET_INVALID", "exitCode": 1, "message": "The dataset file is not a readable OSM PBF file.", "hint": "Check that the source URL points to a .osm.pbf extract and that the download is complete." },
+    { "code": "DATASET_EMPTY", "exitCode": 1, "message": "The dataset contains no map data.", "hint": "Check that the extract covers the intended region." },
+    { "code": "DATASET_ALREADY_IMPORTED", "exitCode": 1, "message": "This dataset has already been imported.", "hint": "Use the existing version shown in details.id, or pass --if-absent to treat this as success." },
+    { "code": "DATASET_NOT_FOUND", "exitCode": 1, "message": "No dataset version has this ID.", "hint": "Run `starpath data versions` to list the dataset versions." }
+  ]
+}

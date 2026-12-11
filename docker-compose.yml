@@ -18,7 +18,7 @@ services:
       POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: starpath
     ports:
-      - "127.0.0.1:15432:5432"   # an uncommon host port, so it doesn't clash with a local PostgreSQL
+      - "127.0.0.1:19432:5432"   # Starpath's own port block, 19400-19499 (docs/TECHNICAL.md, Local development)
     volumes:
       # PostgreSQL 18 images keep their data under /var/lib/postgresql/<major>/
       - postgres-data:/var/lib/postgresql
@@ -34,7 +34,7 @@ services:
   redis:
     image: redis:8-alpine
     ports:
-      - "127.0.0.1:16379:6379"
+      - "127.0.0.1:19479:6379"
     restart: "no"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
