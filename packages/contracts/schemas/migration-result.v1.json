@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/migration-result.v1.json",
+  "title": "MigrationResult",
+  "description": "Output of `pipeline migrate up --json` (docs/ROADMAP.md, M1 wave contract): the migrations this run applied (empty when the schema was already current) and the schema version afterwards.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["applied", "version"],
+  "properties": {
+    "applied": {
+      "type": "array",
+      "items": {
+        "title": "AppliedMigration",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "name"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "version": {
+      "description": "Schema version after the run (0 for an empty database).",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

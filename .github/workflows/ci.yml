@@ -177,7 +177,8 @@ jobs:
         run: go build ./...
       - if: steps.mod.outputs.exists == 'true' && hashFiles('apps/pipeline/Dockerfile') != ''
         name: Build the container image
-        run: docker build -t starpath-pipeline:ci .
+        # From the repository root: the image needs packages/ (apps/pipeline/Dockerfile).
+        run: docker build -f Dockerfile -t starpath-pipeline:ci ../..
 
   # Shared packages (packages/core, packages/contracts): every Go module under packages/,
   # plus the check that generated files are current. Consumers' jobs run too (shared filter).

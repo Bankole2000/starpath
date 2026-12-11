@@ -21,15 +21,16 @@ import (
 // printer renders validation messages in English.
 var printer = message.NewPrinter(language.English)
 
-//go:generate go tool go-jsonschema --package gen --tags json,yaml --only-models --struct-name-from-title --capitalization ID,URL,SHA256 --output gen/types.go --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json=Config --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/error.v1.json=ErrorBody --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json=Status --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json=DatasetVersion schemas/config.v1.json schemas/error.v1.json schemas/status.v1.json schemas/dataset-version.v1.json
+//go:generate go tool go-jsonschema --package gen --tags json,yaml --only-models --struct-name-from-title --capitalization ID,URL,SHA256 --output gen/types.go --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json=Config --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/error.v1.json=ErrorBody --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json=Status --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json=DatasetVersion --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/migration-result.v1.json=MigrationResult schemas/config.v1.json schemas/error.v1.json schemas/status.v1.json schemas/dataset-version.v1.json schemas/migration-result.v1.json
 //go:generate go run ./internal/generrors -in errors.json -go gen/errors.go -md errors.md
 
 // Schema file names.
 const (
-	SchemaConfig         = "config.v1.json"
-	SchemaError          = "error.v1.json"
-	SchemaStatus         = "status.v1.json"
-	SchemaDatasetVersion = "dataset-version.v1.json"
+	SchemaConfig          = "config.v1.json"
+	SchemaError           = "error.v1.json"
+	SchemaStatus          = "status.v1.json"
+	SchemaDatasetVersion  = "dataset-version.v1.json"
+	SchemaMigrationResult = "migration-result.v1.json"
 )
 
 //go:embed schemas/*.json
