@@ -9,8 +9,11 @@ Usage:
 
 Available Commands:
   completion  Print the shell completion script
+  config      Work with starpath.yaml
   docs        Print the documentation of every command (use --json for tools and agents)
+  doctor      Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix
   help        Help about any command
+  init        Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   version     Print the starpath version
 
 Flags:

@@ -1,0 +1,4 @@
+[
+  { "description": "unknown action", "expectPaths": ["/files/0/action"], "document": { "deployment": "s", "directory": "/d", "dataDir": "/d/data", "dryRun": false, "files": [{ "path": "x", "action": "deleted" }] } },
+  { "description": "missing dryRun", "expectPaths": [""], "document": { "deployment": "s", "directory": "/d", "dataDir": "/d/data", "files": [] } }
+]

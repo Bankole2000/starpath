@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Bankole2000/starpath/apps/cli/internal/doctor"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 )
@@ -26,6 +27,8 @@ type Env struct {
 	StdoutTTY bool
 	StderrTTY bool
 	Build     BuildInfo
+	// Runner runs external commands (docker); nil means the host. Tests use a fake.
+	Runner doctor.Runner
 }
 
 // Globals are the flags every command takes (docs/DESIGN.md, Output conventions).
@@ -140,6 +143,9 @@ func newRoot(app *App) *cobra.Command {
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError(err) })
 
 	root.AddCommand(
+		newInitCmd(app),
+		newConfigCmd(app),
+		newDoctorCmd(app),
 		newVersionCmd(app),
 		newCompletionCmd(app),
 		newDocsCmd(app),

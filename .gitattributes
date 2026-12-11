@@ -13,6 +13,7 @@ yarn.lock linguist-generated=true -diff
 Podfile.lock linguist-generated=true
 
 # Binary files
+*.pbf binary
 *.png binary
 *.jpg binary
 *.jpeg binary

@@ -1,0 +1,132 @@
+# Starpath deployment bundle (docs/TECHNICAL.md, Infrastructure; ADR-002).
+#
+# `starpath init` writes this file into a deployment folder together with starpath.yaml,
+# a generated .env (see .env.example) and generated secrets/ files. `starpath up` starts it.
+# It is not the development setup: that is docker-compose.yml at the repository root.
+#
+# Security (docs/PRD.md FR-032, NFR-003):
+# - PostgreSQL and Redis publish no host ports. They live on the `backend` network, which
+#   is internal (no route to or from outside the host).
+# - Only the pipeline also joins `egress`, to download dataset extracts.
+# - Passwords are Compose secrets read from secrets/ files; nothing secret is in this file,
+#   in .env or in starpath.yaml, and services read them from /run/secrets/<name>.
+# - Secret files hold the value only, with no line ending: PostgreSQL's entrypoint strips a
+#   trailing newline but not a carriage return. Redis and the pipeline strip both.
+#
+# M1 services: postgres, redis, and pipeline (a job service: the CLI runs its commands with
+# `docker compose run --rm pipeline <command> --json`, per the M1 wave contract in
+# docs/ROADMAP.md; it is not a long-running container, so `up` doesn't start it).
+name: ${COMPOSE_PROJECT_NAME:?set by starpath init}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    # PostgreSQL 18 + PostGIS, built on the host from the official multi-arch postgres image
+    # (images/postgis/Dockerfile): the official postgis/postgis images are amd64-only.
+    build:
+      context: ./images/postgis
+    image: starpath-postgis:${STARPATH_VERSION:?set by starpath init}
+    environment:
+      POSTGRES_USER: starpath
+      POSTGRES_DB: starpath
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
+    secrets:
+      - postgres_password
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/<major>/
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - backend
+    shm_size: 256m
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      # Over TCP: the temporary server that runs init scripts on first boot listens only on
+      # its Unix socket, so this passes only once the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U starpath -d starpath"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    # Redis 8 (AGPLv3 among its licence options): Starpath runs it unmodified, as a separate
+    # service, which the licence allows. Pinned by digest of the multi-arch index.
+    image: redis:8.8.6-alpine@sha256:f2a81bb5cd94f961ba0975cad64f47f2c0bf4efc2b360ce77b5422092b728a73
+    # The password comes from the secret file and is written to a config file inside the
+    # container, so it never appears in the process list or in this file.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        umask 077 &&
+        printf 'requirepass %s\nappendonly yes\nprotected-mode yes\n' "$$(tr -d '\r\n' < /run/secrets/redis_password)" > /tmp/redis.conf &&
+        exec redis-server /tmp/redis.conf
+    secrets:
+      - redis_password
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(tr -d '\\r\\n' < /run/secrets/redis_password)\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  pipeline:
+    image: ${STARPATH_PIPELINE_IMAGE:-ghcr.io/bankole2000/starpath-pipeline}:${STARPATH_VERSION:?set by starpath init}
+    profiles: ["jobs"]   # run on demand: docker compose run --rm pipeline <command>
+    environment:
+      # No passwords here: the pipeline reads them from the *_PASSWORD_FILE paths.
+      STARPATH_DATABASE_URL: postgres://starpath@postgres:5432/starpath?sslmode=disable
+      STARPATH_DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+      STARPATH_REDIS_URL: redis://redis:6379/0
+      STARPATH_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      STARPATH_DATA_DIR: /data
+      STARPATH_LOG_LEVEL: ${STARPATH_LOG_LEVEL:-info}
+    secrets:
+      - postgres_password
+      - redis_password
+    volumes:
+      - data:/data
+    networks:
+      - backend
+      - egress
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+networks:
+  backend:
+    internal: true
+  egress: {}
+
+volumes:
+  postgres-data: {}
+  redis-data: {}
+  # Dataset sources and built artifacts, in the folder starpath.yaml names (deployment.dataDir).
+  # The CLI resolves it to an absolute path in .env and creates it before `up`.
+  data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${STARPATH_DATA_DIR:?set by starpath init}
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  redis_password:
+    file: ./secrets/redis_password
