@@ -1,0 +1,271 @@
+{
+  "docsVersion": 1,
+  "name": "starpath",
+  "version": "1.2.3",
+  "globalFlags": [
+    {
+      "name": "config",
+      "type": "string",
+      "default": "",
+      "usage": "path to starpath.yaml (default: ./starpath.yaml)"
+    },
+    {
+      "name": "dry-run",
+      "type": "bool",
+      "default": "false",
+      "usage": "show what would change without changing anything (where meaningful)"
+    },
+    {
+      "name": "json",
+      "type": "bool",
+      "default": "false",
+      "usage": "print the result as one JSON document on stdout"
+    },
+    {
+      "name": "non-interactive",
+      "type": "bool",
+      "default": "false",
+      "usage": "never prompt; fail instead when input is needed"
+    },
+    {
+      "name": "profile",
+      "type": "string",
+      "default": "",
+      "usage": "remote deployment profile (from M2)"
+    },
+    {
+      "name": "quiet",
+      "shorthand": "q",
+      "type": "bool",
+      "default": "false",
+      "usage": "print only results, warnings and errors"
+    },
+    {
+      "name": "timeout",
+      "type": "duration",
+      "default": "0s",
+      "usage": "stop after this long, e.g. 30s or 5m (0: the command's own limit)"
+    },
+    {
+      "name": "verbose",
+      "shorthand": "v",
+      "type": "bool",
+      "default": "false",
+      "usage": "print more detail on stderr"
+    }
+  ],
+  "commands": [
+    {
+      "path": "starpath",
+      "usage": "starpath [flags]",
+      "short": "Run and operate a Starpath geospatial deployment",
+      "long": "starpath sets up, runs and inspects a self-hosted Starpath deployment.\n\nResults go to stdout (one JSON document with --json) and diagnostics to stderr.\nExit codes are listed by `starpath docs`.",
+      "flags": [],
+      "runnable": true,
+      "subcommands": [
+        "completion",
+        "docs",
+        "help",
+        "version"
+      ]
+    },
+    {
+      "path": "starpath completion",
+      "usage": "starpath completion <bash|zsh|fish|powershell>",
+      "short": "Print the shell completion script",
+      "long": "Print the completion script for a shell. Load it in the current shell with, for example:\n\n  bash:        source <(starpath completion bash)\n  zsh:         source <(starpath completion zsh)\n  fish:        starpath completion fish | source\n  PowerShell:  starpath completion powershell | Out-String | Invoke-Expression",
+      "validArgs": [
+        "bash",
+        "zsh",
+        "fish",
+        "powershell"
+      ],
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath docs",
+      "usage": "starpath docs [flags]",
+      "short": "Print the documentation of every command (use --json for tools and agents)",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath help",
+      "usage": "starpath help [command]",
+      "short": "Help about any command",
+      "long": "Help provides help for any command in the application.\nSimply type starpath help [path to command] for full details.",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath version",
+      "usage": "starpath version",
+      "short": "Print the starpath version",
+      "flags": [],
+      "runnable": true
+    }
+  ],
+  "exitCodes": [
+    {
+      "code": 0,
+      "meaning": "Success"
+    },
+    {
+      "code": 1,
+      "meaning": "General failure"
+    },
+    {
+      "code": 2,
+      "meaning": "Usage error or invalid configuration"
+    },
+    {
+      "code": 3,
+      "meaning": "A dependency (Docker, Docker Compose) is missing or unusable"
+    },
+    {
+      "code": 4,
+      "meaning": "A service is unhealthy or unreachable"
+    },
+    {
+      "code": 5,
+      "meaning": "Approval required (from M2)"
+    },
+    {
+      "code": 6,
+      "meaning": "Timed out"
+    },
+    {
+      "code": 130,
+      "meaning": "Interrupted (Ctrl+C)"
+    }
+  ],
+  "errors": [
+    {
+      "code": "APPROVAL_REQUIRED",
+      "exitCode": 5,
+      "message": "This operation needs a human approval before it runs.",
+      "hint": "Ask an operator to approve the request listed in details.approvalRequest (from M2)."
+    },
+    {
+      "code": "COMPOSE_UNAVAILABLE",
+      "exitCode": 3,
+      "message": "Docker Compose v2 is not available.",
+      "hint": "Install the Docker Compose v2 plugin so that `docker compose version` works."
+    },
+    {
+      "code": "CONFIG_INVALID",
+      "exitCode": 2,
+      "message": "The configuration is not valid.",
+      "hint": "Fix each setting listed in details.problems, then run `starpath config validate`."
+    },
+    {
+      "code": "CONFIG_NOT_FOUND",
+      "exitCode": 2,
+      "message": "The configuration file was not found.",
+      "hint": "Run `starpath init`, or pass --config with the path of starpath.yaml."
+    },
+    {
+      "code": "DATABASE_UNAVAILABLE",
+      "exitCode": 4,
+      "message": "The database is not reachable.",
+      "hint": "Run `starpath status` and check the postgres service."
+    },
+    {
+      "code": "DATASET_ALREADY_IMPORTED",
+      "exitCode": 1,
+      "message": "This dataset has already been imported.",
+      "hint": "Use the existing version shown in details.id, or pass --if-absent to treat this as success."
+    },
+    {
+      "code": "DATASET_CHECKSUM_MISMATCH",
+      "exitCode": 1,
+      "message": "The dataset does not match its published checksum.",
+      "hint": "Download it again, or check that the checksum URL belongs to the same extract."
+    },
+    {
+      "code": "DATASET_DOWNLOAD_FAILED",
+      "exitCode": 1,
+      "message": "The dataset could not be downloaded.",
+      "hint": "Check the source URL and the network; downloads resume where they stopped."
+    },
+    {
+      "code": "DATASET_EMPTY",
+      "exitCode": 1,
+      "message": "The dataset contains no map data.",
+      "hint": "Check that the extract covers the intended region."
+    },
+    {
+      "code": "DATASET_INVALID",
+      "exitCode": 1,
+      "message": "The dataset file is not a readable OSM PBF file.",
+      "hint": "Check that the source URL points to a .osm.pbf extract and that the download is complete."
+    },
+    {
+      "code": "DATASET_NOT_FOUND",
+      "exitCode": 1,
+      "message": "No dataset version has this ID.",
+      "hint": "Run `starpath data versions` to list the dataset versions."
+    },
+    {
+      "code": "DEPLOYMENT_EXISTS",
+      "exitCode": 1,
+      "message": "A deployment already exists in this folder.",
+      "hint": "Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept)."
+    },
+    {
+      "code": "DOCKER_UNAVAILABLE",
+      "exitCode": 3,
+      "message": "Docker is not installed or not running.",
+      "hint": "Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`."
+    },
+    {
+      "code": "HOST_CHECK_FAILED",
+      "exitCode": 1,
+      "message": "The host does not meet a requirement.",
+      "hint": "Fix each problem `starpath doctor` lists, then run it again."
+    },
+    {
+      "code": "INTERNAL",
+      "exitCode": 1,
+      "message": "An unexpected error occurred.",
+      "hint": "Run again with --verbose and report the output if it keeps happening."
+    },
+    {
+      "code": "INTERRUPTED",
+      "exitCode": 130,
+      "message": "The operation was interrupted.",
+      "hint": "Run it again; operations that write data leave nothing partial behind."
+    },
+    {
+      "code": "MIGRATION_FAILED",
+      "exitCode": 1,
+      "message": "A database migration failed.",
+      "hint": "Check `starpath logs pipeline`; the database is left at the last migration that succeeded."
+    },
+    {
+      "code": "REDIS_UNAVAILABLE",
+      "exitCode": 4,
+      "message": "Redis is not reachable.",
+      "hint": "Run `starpath status` and check the redis service."
+    },
+    {
+      "code": "SERVICE_UNHEALTHY",
+      "exitCode": 4,
+      "message": "A service is not healthy.",
+      "hint": "Run `starpath status` to see which checks fail and `starpath logs <service>` for details."
+    },
+    {
+      "code": "TIMEOUT",
+      "exitCode": 6,
+      "message": "The operation did not finish in time.",
+      "hint": "Run it again with a longer --timeout, or check `starpath status`."
+    },
+    {
+      "code": "USAGE_INVALID",
+      "exitCode": 2,
+      "message": "The command, a flag or an argument is not valid.",
+      "hint": "Run the command with --help to see its usage."
+    }
+  ]
+}

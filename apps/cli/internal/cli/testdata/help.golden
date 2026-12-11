@@ -1,0 +1,27 @@
+starpath sets up, runs and inspects a self-hosted Starpath deployment.
+
+Results go to stdout (one JSON document with --json) and diagnostics to stderr.
+Exit codes are listed by `starpath docs`.
+
+Usage:
+  starpath [flags]
+  starpath [command]
+
+Available Commands:
+  completion  Print the shell completion script
+  docs        Print the documentation of every command (use --json for tools and agents)
+  help        Help about any command
+  version     Print the starpath version
+
+Flags:
+      --config string      path to starpath.yaml (default: ./starpath.yaml)
+      --dry-run            show what would change without changing anything (where meaningful)
+  -h, --help               help for starpath
+      --json               print the result as one JSON document on stdout
+      --non-interactive    never prompt; fail instead when input is needed
+      --profile string     remote deployment profile (from M2)
+  -q, --quiet              print only results, warnings and errors
+      --timeout duration   stop after this long, e.g. 30s or 5m (0: the command's own limit)
+  -v, --verbose            print more detail on stderr
+
+Use "starpath [command] --help" for more information about a command.

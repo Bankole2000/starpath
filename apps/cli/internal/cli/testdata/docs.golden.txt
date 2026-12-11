@@ -1,0 +1,30 @@
+starpath 1.2.3
+
+Commands
+  starpath                      Run and operate a Starpath geospatial deployment
+  starpath completion           Print the shell completion script
+  starpath docs                 Print the documentation of every command (use --json for tools and agents)
+  starpath help                 Help about any command
+  starpath version              Print the starpath version
+
+Global flags
+  --config                      path to starpath.yaml (default: ./starpath.yaml)
+  --dry-run                     show what would change without changing anything (where meaningful)
+  --json                        print the result as one JSON document on stdout
+  --non-interactive             never prompt; fail instead when input is needed
+  --profile                     remote deployment profile (from M2)
+  --quiet                       print only results, warnings and errors
+  --timeout                     stop after this long, e.g. 30s or 5m (0: the command's own limit)
+  --verbose                     print more detail on stderr
+
+Exit codes
+  0                             Success
+  1                             General failure
+  2                             Usage error or invalid configuration
+  3                             A dependency (Docker, Docker Compose) is missing or unusable
+  4                             A service is unhealthy or unreachable
+  5                             Approval required (from M2)
+  6                             Timed out
+  130                           Interrupted (Ctrl+C)
+
+Error codes: starpath docs --json lists them with their exit codes and hints.
