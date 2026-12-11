@@ -16,14 +16,16 @@ import (
 
 // Generated type for each schema, to check that valid examples decode into it strictly.
 var typeFor = map[string]func() any{
-	contracts.SchemaConfig:           func() any { return &gen.Config{} },
-	contracts.SchemaError:            func() any { return &gen.ErrorBody{} },
-	contracts.SchemaStatus:           func() any { return &gen.Status{} },
-	contracts.SchemaDatasetVersion:   func() any { return &gen.DatasetVersion{} },
-	contracts.SchemaInitResult:       func() any { return &gen.InitResult{} },
-	contracts.SchemaConfigValidation: func() any { return &gen.ConfigValidation{} },
-	contracts.SchemaDoctorReport:     func() any { return &gen.DoctorReport{} },
-	contracts.SchemaMigrationResult:  func() any { return &gen.MigrationResult{} },
+	contracts.SchemaConfig:             func() any { return &gen.Config{} },
+	contracts.SchemaError:              func() any { return &gen.ErrorBody{} },
+	contracts.SchemaStatus:             func() any { return &gen.Status{} },
+	contracts.SchemaDatasetVersion:     func() any { return &gen.DatasetVersion{} },
+	contracts.SchemaInitResult:         func() any { return &gen.InitResult{} },
+	contracts.SchemaConfigValidation:   func() any { return &gen.ConfigValidation{} },
+	contracts.SchemaDoctorReport:       func() any { return &gen.DoctorReport{} },
+	contracts.SchemaMigrationResult:    func() any { return &gen.MigrationResult{} },
+	contracts.SchemaDatasetVersionList: func() any { return &gen.DatasetVersionList{} },
+	contracts.SchemaDatasetCheck:       func() any { return &gen.DatasetCheck{} },
 }
 
 func TestEverySchemaCompilesAndHasExamples(t *testing.T) {

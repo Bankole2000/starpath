@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Bankole2000/starpath/apps/pipeline/internal/dataset"
 	"github.com/Bankole2000/starpath/packages/contracts"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/errs"
@@ -36,6 +37,7 @@ func pipeline(t *testing.T, env map[string]string, args ...string) result {
 		Stderr:  &errOut,
 		Getenv:  func(k string) string { return env[k] },
 		Version: "1.2.3",
+		Inspect: dataset.Inspect, // in-process; dataset tests cover the child process
 	})
 	return result{code: code, stdout: out.String(), stderr: errOut.String()}
 }

@@ -38,6 +38,9 @@
       "items": { "type": "number" }
     },
     "importedAt": { "type": "string", "format": "date-time" },
+    "validation": { "$ref": "#/$defs/validation" }
+  },
+  "$defs": {
     "validation": {
       "title": "DatasetValidation",
       "type": "object",
