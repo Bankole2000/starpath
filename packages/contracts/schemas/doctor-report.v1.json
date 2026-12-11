@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/doctor-report.v1.json",
+  "title": "DoctorReport",
+  "description": "Output of `starpath doctor --json`: one entry per host and configuration check, each problem with a fix. Exit code 3 when Docker or Compose is the problem, 1 for other problems, 0 when ok.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "checks"],
+  "properties": {
+    "ok": { "description": "True when no check failed (warnings allowed).", "type": "boolean" },
+    "checks": {
+      "type": "array",
+      "items": {
+        "title": "DoctorCheck",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status"],
+        "properties": {
+          "name": { "description": "e.g. docker, compose, port-19480, disk, memory, config.", "type": "string", "minLength": 1 },
+          "status": { "title": "DoctorCheckStatus", "type": "string", "enum": ["ok", "warning", "failed", "skipped"] },
+          "detail": { "description": "What was found. Never contains secrets.", "type": "string" },
+          "fix": { "description": "What to do about a warning or failure.", "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/init-result.v1.json",
+  "title": "InitResult",
+  "description": "Output of `starpath init --json`: the deployment folder and what happened to each file. With --dry-run nothing is written and actions say what would happen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deployment", "directory", "dataDir", "dryRun", "files"],
+  "properties": {
+    "deployment": { "description": "The deployment's name (deployment.name).", "type": "string", "minLength": 1 },
+    "directory": { "description": "Absolute path of the deployment folder.", "type": "string", "minLength": 1 },
+    "dataDir": { "description": "Absolute path of the data folder.", "type": "string", "minLength": 1 },
+    "dryRun": { "type": "boolean" },
+    "files": {
+      "type": "array",
+      "items": {
+        "title": "InitFile",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "action"],
+        "properties": {
+          "path": { "description": "Path relative to the deployment folder, with forward slashes.", "type": "string", "minLength": 1 },
+          "action": {
+            "title": "InitFileAction",
+            "description": "created: new file; overwritten: replaced (--force); kept: left as it was (existing secrets are never replaced).",
+            "type": "string",
+            "enum": ["created", "overwritten", "kept"]
+          }
+        }
+      }
+    }
+  }
+}

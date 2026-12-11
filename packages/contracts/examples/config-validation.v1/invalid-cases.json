@@ -1,0 +1,4 @@
+[
+  { "description": "valid false (invalid configurations give the error body)", "expectPaths": ["/valid"], "document": { "valid": false, "path": "/x", "deployment": "s" } },
+  { "description": "missing path", "expectPaths": [""], "document": { "valid": true, "deployment": "s" } }
+]

@@ -1,0 +1,6 @@
+{ "deployment": "starpath", "directory": "/srv/starpath", "dataDir": "/srv/starpath/data", "dryRun": false,
+  "files": [
+    { "path": "starpath.yaml", "action": "created" },
+    { "path": "compose.yaml", "action": "created" },
+    { "path": "secrets/postgres_password", "action": "created" }
+  ] }

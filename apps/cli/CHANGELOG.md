@@ -7,6 +7,9 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - The `starpath` command with `version`, `completion` (bash, zsh, fish, PowerShell) and `docs` (`docs --json`: every command, flag, exit code and error code, for tools and agents).
 - Global flags: `--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile` (remote profiles arrive in M2) and `--config`.
 - With `--json`, stdout holds exactly one JSON document: the result or the error body. Diagnostics go to stderr, with colour only on a terminal and never with `NO_COLOR`. Exit codes follow the published list (`starpath docs`).
+- `starpath init [--name] [--dir] [--force]`: writes a deployment folder (`starpath.yaml`, `compose.yaml` and the PostGIS image it builds, `.env`, generated passwords in `secrets/` with mode 0600, and the data folder). It refuses to overwrite a deployment without `--force`, and never replaces existing secrets. `--dry-run` shows the files without writing them.
+- `starpath config validate`: checks `starpath.yaml` against its schema and lists every problem with its path and source (exit 2).
+- `starpath doctor`: checks Docker, Docker Compose v2, the ports the bundle publishes, free disk for the data folder and Docker's memory (minimums `STARPATH_DOCTOR_MIN_DISK_GB`, default 10, and `STARPATH_DOCTOR_MIN_MEMORY_GB`, default 4) and the configuration, each problem with a fix. Exit 3 for Docker or Compose problems, 1 for others.
 ### Changed
 ### Fixed
 ### Removed
