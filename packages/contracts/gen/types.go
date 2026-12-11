@@ -4,6 +4,14 @@ package gen
 
 import "time"
 
+type AppliedMigration struct {
+	// Name corresponds to the JSON schema field "name".
+	Name string `json:"name" yaml:"name"`
+
+	// Version corresponds to the JSON schema field "version".
+	Version int `json:"version" yaml:"version"`
+}
+
 // A deployment's starpath.yaml (docs/ROADMAP.md, M1 wave contract). Secrets never
 // appear here: they live in the secrets/ folder beside it.
 type Config struct {
@@ -255,6 +263,17 @@ type InitResultFilesElemAction string
 const InitResultFilesElemActionCreated InitResultFilesElemAction = "created"
 const InitResultFilesElemActionKept InitResultFilesElemAction = "kept"
 const InitResultFilesElemActionOverwritten InitResultFilesElemAction = "overwritten"
+
+// Output of `pipeline migrate up --json` (docs/ROADMAP.md, M1 wave contract): the
+// migrations this run applied (empty when the schema was already current) and the
+// schema version afterwards.
+type MigrationResult struct {
+	// Applied corresponds to the JSON schema field "applied".
+	Applied []AppliedMigration `json:"applied" yaml:"applied"`
+
+	// Schema version after the run (0 for an empty database).
+	Version int `json:"version" yaml:"version"`
+}
 
 type ServiceHealth string
 

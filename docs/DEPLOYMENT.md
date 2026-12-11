@@ -78,7 +78,7 @@ The CLI is the only installed client (project setup kind: desktop client).
 ## Monitoring and maintenance
 - M1: `starpath status` and `starpath doctor`, structured logs (`starpath logs`). M2: metrics endpoints. M11: dashboards, alerts, automated backups and scheduled map updates.
 - Responsible person: the release owner (@Bankole2000).
-- Dependency updates: Dependabot (Go modules, npm, Compose images, Dockerfiles, Actions) weekly.
+- Dependency updates: Dependabot (Go modules, npm, Actions) weekly, merged without agent review once CI passes (GITHUB.md, Merging and the risk gate). Container images (Compose files and the bundle's Dockerfiles) stay pinned and are updated by hand when a release plans it, not by Dependabot: new images cost local development time.
 - Certificates: TLS for the gateway; code-signing certificate expiry, if used.
 
 ## Incident response

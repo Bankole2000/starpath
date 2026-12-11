@@ -126,8 +126,9 @@ This section is the single source of truth for project commands. Other documents
 - Test: `cd apps/pipeline && go test ./...` (integration tests need `STARPATH_TEST_DATABASE_URL`, from `docker compose up -d`)
 - Lint: `cd apps/pipeline && golangci-lint run`
 - Typecheck: N/A (compiled by Build)
-- Build: `cd apps/pipeline && go build ./... && docker build -t starpath-pipeline:dev .`
-- Migrations: `go run ./apps/pipeline/cmd/pipeline migrate up`
+- Build: `cd apps/pipeline && go build ./...`; image, from the repository root: `docker build -f apps/pipeline/Dockerfile -t starpath-pipeline:dev .`
+- Migrations: `go run ./apps/pipeline/cmd/pipeline migrate up` (reads `STARPATH_DATABASE_URL`; see `apps/pipeline/.env.example`)
+- Health: `go run ./apps/pipeline/cmd/pipeline health` (exit 4 when a dependency check fails)
 
 ### gateway
 Created in M2.

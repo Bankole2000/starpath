@@ -21,7 +21,7 @@ import (
 // printer renders validation messages in English.
 var printer = message.NewPrinter(language.English)
 
-//go:generate go tool go-jsonschema --package gen --tags json,yaml --only-models --struct-name-from-title --capitalization ID,URL,SHA256 --output gen/types.go --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json=Config --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/error.v1.json=ErrorBody --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json=Status --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json=DatasetVersion --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/init-result.v1.json=InitResult --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config-validation.v1.json=ConfigValidation --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/doctor-report.v1.json=DoctorReport schemas/config.v1.json schemas/error.v1.json schemas/status.v1.json schemas/dataset-version.v1.json schemas/init-result.v1.json schemas/config-validation.v1.json schemas/doctor-report.v1.json
+//go:generate go tool go-jsonschema --package gen --tags json,yaml --only-models --struct-name-from-title --capitalization ID,URL,SHA256 --output gen/types.go --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json=Config --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/error.v1.json=ErrorBody --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json=Status --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json=DatasetVersion --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/init-result.v1.json=InitResult --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config-validation.v1.json=ConfigValidation --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/doctor-report.v1.json=DoctorReport --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/migration-result.v1.json=MigrationResult schemas/config.v1.json schemas/error.v1.json schemas/status.v1.json schemas/dataset-version.v1.json schemas/init-result.v1.json schemas/config-validation.v1.json schemas/doctor-report.v1.json schemas/migration-result.v1.json
 //go:generate go run ./internal/generrors -in errors.json -go gen/errors.go -md errors.md
 
 // Schema file names.
@@ -33,6 +33,7 @@ const (
 	SchemaInitResult       = "init-result.v1.json"
 	SchemaConfigValidation = "config-validation.v1.json"
 	SchemaDoctorReport     = "doctor-report.v1.json"
+	SchemaMigrationResult  = "migration-result.v1.json"
 )
 
 //go:embed schemas/*.json

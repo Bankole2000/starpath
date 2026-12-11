@@ -1,0 +1,5 @@
+[
+  { "description": "missing version", "expectPaths": [""], "document": { "applied": [] } },
+  { "description": "applied migration without a name", "expectPaths": ["/applied/0"], "document": { "applied": [{ "version": 1 }], "version": 1 } },
+  { "description": "negative version", "expectPaths": ["/version"], "document": { "applied": [], "version": -1 } }
+]

@@ -17,15 +17,7 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # Images of the local development services (docker-compose.yml) and the deployment bundle.
-  # The apps' Dockerfiles join when TASK-006 adds the first one.
-  - package-ecosystem: docker-compose
-    directories: ["/", "/infra/compose"]
-    schedule:
-      interval: weekly
-
-  # Base images built on the host by the deployment bundle (infra/compose/images)
-  - package-ecosystem: docker
-    directories: ["/infra/compose/images/*"]
-    schedule:
-      interval: weekly
+  # No docker-compose or docker entries, by the owner's decision (2026-12-11): image updates
+  # cost local development time (new image downloads). The images stay pinned in
+  # docker-compose.yml, infra/compose/compose.yaml and infra/compose/images/*, and are
+  # updated by hand when a release plans it (docs/DEPLOYMENT.md, Monitoring and maintenance).

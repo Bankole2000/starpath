@@ -1,0 +1,8 @@
+# Build context of apps/pipeline/Dockerfile (from the repository root): only what it copies.
+*
+!packages/contracts
+!packages/core
+!apps/pipeline
+**/*_test.go
+**/testdata
+apps/pipeline/.env*

@@ -23,6 +23,7 @@ var typeFor = map[string]func() any{
 	contracts.SchemaInitResult:       func() any { return &gen.InitResult{} },
 	contracts.SchemaConfigValidation: func() any { return &gen.ConfigValidation{} },
 	contracts.SchemaDoctorReport:     func() any { return &gen.DoctorReport{} },
+	contracts.SchemaMigrationResult:  func() any { return &gen.MigrationResult{} },
 }
 
 func TestEverySchemaCompilesAndHasExamples(t *testing.T) {

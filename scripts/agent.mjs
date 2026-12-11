@@ -409,11 +409,12 @@ function takeTask(opts = {}) {
 const myName = () => claimant();
 const labelsOf = (p) => p.labels.map((l) => l.name ?? l);
 
-/** Open PRs that need an agent review, and that this session didn't write. */
+/** Open PRs that need an agent review, that this session didn't write and that no bot opened. */
 function reviewCandidates() {
-  const prs = gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,isDraft,labels,headRefName,headRefOid,body'], { json: true });
+  const prs = gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,isDraft,labels,headRefName,headRefOid,body,author'], { json: true });
   const want = [RULES.riskLabels?.low, RULES.riskLabels?.medium].filter(Boolean);
   return prs.filter((p) => !p.isDraft
+    && !p.author?.is_bot // dependency updates need no agent review (risk-gate.mjs)
     && labelsOf(p).some((l) => want.includes(l))
     && !labelsOf(p).includes(RULES.agentReviewLabel)
     && (p.body ?? '').match(AUTHOR_MARK)?.[1]?.toLowerCase() !== myName().toLowerCase())

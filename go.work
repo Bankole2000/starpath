@@ -6,6 +6,7 @@ go 1.27.5
 
 use (
 	./apps/cli
+	./apps/pipeline
 	./packages/contracts
 	./packages/core
 )
