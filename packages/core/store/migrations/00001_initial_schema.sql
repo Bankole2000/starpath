@@ -143,13 +143,4 @@ GRANT SELECT ON applications TO starpath_app;
 GRANT SELECT, INSERT, UPDATE ON agents, credentials TO starpath_app;
 GRANT SELECT, INSERT ON audit_records TO starpath_app;
 
--- +goose Down
--- Released migrations are never rolled back in production (forward-only); Down exists for
--- local development only. The role is left in place: other databases on the server may use it.
-DROP TABLE audit_records;
-DROP TABLE credentials;
-DROP TABLE agents;
-DROP TABLE applications;
-DROP TABLE dataset_versions;
-DROP FUNCTION starpath_dataset_versions_immutable();
-DROP FUNCTION starpath_current_application();
+-- No Down section: migrations are forward-only (ADR-010). Fix a released migration with a new one.
