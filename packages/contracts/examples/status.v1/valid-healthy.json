@@ -1,0 +1,10 @@
+{
+  "deployment": "starpath",
+  "healthy": true,
+  "services": [
+    { "name": "postgres", "state": "running", "health": "healthy", "version": "18-3.6", "checks": [] },
+    { "name": "redis", "state": "running", "health": "healthy", "version": "8", "checks": [] },
+    { "name": "pipeline", "state": "running", "health": "healthy", "version": "0.1.0",
+      "checks": [ { "name": "postgres", "ok": true }, { "name": "postgis-extension", "ok": true, "detail": "3.6" }, { "name": "redis", "ok": true }, { "name": "data-dir", "ok": true } ] }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json",
+  "title": "DatasetVersion",
+  "description": "An immutable imported dataset version (FEATURES.md R-04; docs/ROADMAP.md, M1 wave contract).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "region", "sourceUrl", "sha256", "sizeBytes", "licence", "bbox", "importedAt", "validation"],
+  "properties": {
+    "id": {
+      "description": "\"ds_\" followed by the first 12 hex characters of the file's SHA-256.",
+      "type": "string",
+      "pattern": "^ds_[0-9a-f]{12}$"
+    },
+    "region": { "type": "string", "minLength": 1 },
+    "sourceUrl": {
+      "description": "Where the file came from: an http(s) URL, or \"synthetic:<name>\" for a bundled synthetic dataset.",
+      "type": "string",
+      "pattern": "^(https?://|synthetic:)"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sizeBytes": { "type": "integer", "minimum": 0 },
+    "licence": { "type": "string", "minLength": 1 },
+    "bbox": {
+      "description": "Bounding box [minLon, minLat, maxLon, maxLat] in WGS 84.",
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        { "type": "number", "minimum": -180, "maximum": 180 },
+        { "type": "number", "minimum": -90, "maximum": 90 },
+        { "type": "number", "minimum": -180, "maximum": 180 },
+        { "type": "number", "minimum": -90, "maximum": 90 }
+      ],
+      "items": { "type": "number" }
+    },
+    "importedAt": { "type": "string", "format": "date-time" },
+    "validation": {
+      "title": "DatasetValidation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "nodes", "ways", "relations", "problems"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "nodes": { "type": "integer", "minimum": 0 },
+        "ways": { "type": "integer", "minimum": 0 },
+        "relations": { "type": "integer", "minimum": 0 },
+        "problems": {
+          "type": "array",
+          "items": {
+            "title": "DatasetProblem",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$" },
+              "message": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
