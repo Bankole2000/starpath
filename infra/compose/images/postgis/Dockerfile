@@ -7,7 +7,7 @@
 #
 # Pins: the base image by digest (postgres 18 on Debian trixie); PostGIS to the 3.7 series,
 # so patch releases are picked up on rebuild and a minor upgrade is a deliberate change here.
-FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+FROM postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
 ARG POSTGIS_SERIES=3.7
 
