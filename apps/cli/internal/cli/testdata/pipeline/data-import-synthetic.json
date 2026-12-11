@@ -1,0 +1,22 @@
+{
+  "bbox": [
+    0.002,
+    0.002,
+    0.006,
+    0.006
+  ],
+  "id": "ds_4d13759092f5",
+  "importedAt": "2026-12-11T18:36:57.185578Z",
+  "licence": "CC0-1.0 (synthetic)",
+  "region": "synthetic",
+  "sha256": "4d13759092f56aea907dd0f53e3835beb488765e6a29af5bdea8776929944c4c",
+  "sizeBytes": 1407,
+  "sourceUrl": "synthetic:synthville",
+  "validation": {
+    "nodes": 50,
+    "ok": true,
+    "problems": [],
+    "relations": 1,
+    "ways": 16
+  }
+}

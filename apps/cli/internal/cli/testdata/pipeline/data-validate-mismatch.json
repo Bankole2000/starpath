@@ -1,0 +1,18 @@
+{
+  "id": "ds_4d13759092f5",
+  "ok": false,
+  "sha256": "6d2e163953079985b9890eb7890c453980d41166a1958ff08f1c3e210b2e19cc",
+  "sizeBytes": 1409,
+  "validation": {
+    "nodes": 0,
+    "ok": false,
+    "problems": [
+      {
+        "code": "DATASET_CHECKSUM_MISMATCH",
+        "message": "the stored file's SHA-256 is 6d2e163953079985b9890eb7890c453980d41166a1958ff08f1c3e210b2e19cc; 4d13759092f56aea907dd0f53e3835beb488765e6a29af5bdea8776929944c4c was recorded at import"
+      }
+    ],
+    "relations": 0,
+    "ways": 0
+  }
+}

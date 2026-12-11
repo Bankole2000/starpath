@@ -27,7 +27,7 @@ type fakeDocker struct {
 	ps       string
 	upErr    bool
 	logs     string
-	pipeline map[string]fakeJob // by pipeline command, e.g. "health", "migrate"
+	pipeline map[string]fakeJob // by pipeline command, e.g. "health", "migrate", "data import"
 }
 
 type fakeJob struct {
@@ -62,6 +62,11 @@ func (f *fakeDocker) Run(_ context.Context, stdout, stderr io.Writer, name strin
 	case "run":
 		i := slices.Index(sub, "pipeline")
 		job, ok := f.pipeline[sub[i+1]]
+		if i+2 < len(sub) {
+			if j, ok2 := f.pipeline[sub[i+1]+" "+sub[i+2]]; ok2 { // e.g. "data import"
+				job, ok = j, true
+			}
+		}
 		if !ok {
 			return errors.New("no fake job for " + sub[i+1])
 		}

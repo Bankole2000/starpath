@@ -1,5 +1,5 @@
-// Package e2e runs the starpath command against real Docker: init, up, status, logs, down
-// (TC-003..TC-006). It needs Docker with Compose and a pipeline image, so it runs only with
+// Package e2e runs the starpath command against real Docker: init, up, data import, status,
+// logs, down (TC-003..TC-007, TC-010). It needs Docker with Compose and a pipeline image, so it runs only with
 // STARPATH_E2E=1 (CI's e2e job): STARPATH_E2E_PIPELINE_IMAGE names the image as
 // repository:tag, e.g. starpath-pipeline:e2e.
 package e2e
@@ -102,9 +102,11 @@ func TestDeploymentLifecycle(t *testing.T) {
 	suffix := make([]byte, 3)
 	_, _ = rand.Read(suffix)
 	name := "e2e-" + hex.EncodeToString(suffix)
-	if r := starpath(t, dir, "init", "--dir", dir, "--name", name, "--json"); r.code != 0 {
+	r := starpath(t, dir, "init", "--dir", dir, "--name", name, "--json")
+	if r.code != 0 {
 		t.Fatalf("init: exit %d %s %s", r.code, r.stdout, r.stderr)
 	}
+	dataDir := oneDocument(t, contracts.SchemaInitResult, r)["dataDir"].(string)
 	t.Cleanup(func() {
 		r := starpath(t, dir, "down", "--volumes", "--yes", "--non-interactive")
 		if r.code != 0 {
@@ -113,12 +115,28 @@ func TestDeploymentLifecycle(t *testing.T) {
 	})
 
 	// TC-003: up applies migrations and waits for health.
-	r := starpath(t, dir, "up", "--json", "--non-interactive")
+	r = starpath(t, dir, "up", "--json", "--non-interactive")
 	if r.code != 0 {
 		t.Fatalf("up: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
 	if doc := oneDocument(t, contracts.SchemaStatus, r); doc["healthy"] != true {
 		t.Fatalf("up: not healthy: %v", doc)
+	}
+
+	// TC-007: the synthetic dataset imports offline as one validated version; TC-010: it is
+	// listed and validates.
+	r = starpath(t, dir, "data", "import", "--synthetic", "--json", "--non-interactive")
+	if r.code != 0 {
+		t.Fatalf("data import: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	version := oneDocument(t, contracts.SchemaDatasetVersion, r)
+	id := version["id"].(string)
+	if version["sourceUrl"] != "synthetic:synthville" || version["validation"].(map[string]any)["ok"] != true {
+		t.Fatalf("data import: %v", version)
+	}
+	listed(t, dir, id)
+	if r = starpath(t, dir, "data", "validate", id, "--json"); r.code != 0 {
+		t.Fatalf("data validate: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
 
 	// TC-005: status --json --non-interactive is one status document, nothing on stdout but
@@ -184,4 +202,39 @@ func TestDeploymentLifecycle(t *testing.T) {
 	if !strings.Contains(r.stderr, "(0 migrations applied)") {
 		t.Fatalf("the second up should find the schema current (volumes kept): %s", r.stderr)
 	}
+	listed(t, dir, id)
+	if r = starpath(t, dir, "data", "validate", id, "--json"); r.code != 0 {
+		t.Fatalf("data validate after down and up: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+
+	// TC-010: a changed stored file fails validation with the check as the document.
+	stored := filepath.Join(dataDir, "sources", id+".osm.pbf")
+	f, err := os.OpenFile(stored, os.O_WRONLY|os.O_APPEND, 0) //nolint:gosec // G304: the test's own deployment
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString("corrupted")
+	_ = f.Close()
+	r = starpath(t, dir, "data", "validate", id, "--json")
+	if r.code != 1 || !strings.Contains(r.stderr, "DATASET_CHECKSUM_MISMATCH") {
+		t.Fatalf("validate a corrupted file: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	if doc := oneDocument(t, contracts.SchemaDatasetCheck, r); doc["ok"] != false {
+		t.Fatalf("validate a corrupted file: %v", doc)
+	}
+}
+
+// listed fails unless `data versions` lists the dataset version id.
+func listed(t *testing.T, dir, id string) {
+	t.Helper()
+	r := starpath(t, dir, "data", "versions", "--json")
+	if r.code != 0 {
+		t.Fatalf("data versions: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	for _, v := range oneDocument(t, contracts.SchemaDatasetVersionList, r)["versions"].([]any) {
+		if v.(map[string]any)["id"] == id {
+			return
+		}
+	}
+	t.Fatalf("data versions does not list %s:\n%s", id, r.stdout)
 }

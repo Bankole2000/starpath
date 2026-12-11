@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "DATASET_INVALID",
+    "hint": "Check that the source URL points to a .osm.pbf extract and that the download is complete.",
+    "message": "The dataset file is not a readable OSM PBF file."
+  }
+}

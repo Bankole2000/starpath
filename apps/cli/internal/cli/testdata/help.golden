@@ -10,6 +10,7 @@ Usage:
 Available Commands:
   completion  Print the shell completion script
   config      Work with starpath.yaml
+  data        Import and inspect dataset versions
   docs        Print the documentation of every command (use --json for tools and agents)
   doctor      Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix
   down        Stop the deployment; its data is kept unless --volumes is given and confirmed

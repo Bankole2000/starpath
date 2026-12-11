@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "DATASET_ALREADY_IMPORTED",
+    "details": {
+      "id": "ds_4d13759092f5"
+    },
+    "hint": "Use the existing version shown in details.id, or pass --if-absent to treat this as success.",
+    "message": "This dataset has already been imported."
+  }
+}

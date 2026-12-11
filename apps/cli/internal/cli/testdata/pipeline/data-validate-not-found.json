@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "DATASET_NOT_FOUND",
+    "details": {
+      "id": "ds_000000000000"
+    },
+    "hint": "Run `starpath data versions` to list the dataset versions.",
+    "message": "No dataset version has this ID."
+  }
+}
