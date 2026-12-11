@@ -1,8 +1,8 @@
 # Technical Specification
 
-Status: In review | Owner: @Bankole2000 | Version: 0.2 | Last updated: 2026-12-10
+Status: In review | Owner: @Bankole2000 | Version: 0.3 | Last updated: 2026-12-11
 References: FEATURES.md, PRD.md, DESIGN.md, [starpath.md](../starpath.md) §3, §4, §10, §11
-<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace" -->
+<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients" -->
 
 ## Architecture overview
 Starpath is a set of small services in front of established open-source geospatial engines (starpath.md §4). Starpath's own code handles identity, authorization, contracts, dataset versioning, tracking and orchestration; the engines do routing, tiles and geocoding.
@@ -69,10 +69,10 @@ One row per deployable app in `apps/`, per shared package in `packages/`, and fo
 Engines run from upstream container images, pinned by digest in `infra/compose`: PostgreSQL + PostGIS, Redis (or a licence-compatible fork; verify the current Redis licence before pinning), Valhalla (M3), Martin (M4), the geocoder (M5), VROOM (M9).
 
 ## Local development
-- **Ports:** uncommon ones on `127.0.0.1`: PostGIS 15432, Redis 16379, gateway 18080 (M2), mcp 18081 (M2), tracking 18082 (M6), console 13000 (M4), Valhalla 18002 (M3), Martin 18003 (M4). Record each app's port in its `.env.example`.
+- **Ports:** Starpath uses its own block, 19400 to 19499, on `127.0.0.1`, so a local Starpath runs beside the applications that use it: PostGIS 19432, Redis 19479, gateway 19480 (M2), mcp 19481 (M2), tracking 19482 (M6), console 19483 (M4), Valhalla 19484 (M3), Martin 19485 (M4), geocoder 19486 (M5), VROOM 19487 (M9). Record each app's port in its `.env.example`, and keep new ones inside the block. Checked on 2026-12-11 against the owner's other projects, which use 1420 and 1421, 5432, 11025, 11424, 13000 to 13004, 13011 to 13014, 15177, 15436, 15481, 15482, 16382, 17478, 17691, 18025 and 18080 to 18084; none uses 19400 to 19499, and Windows reserves none of it on the development machine (its excluded ranges start at 49746).
 - **Host:** use `127.0.0.1`, not `localhost`, in URLs and bind addresses.
 - **Databases and other services** run in `docker-compose.yml` (committed) with trust authentication on `127.0.0.1` for local use and CI only. Personal extras go in a gitignored `docker-compose.override.yml`. Turn off automatic restarts for local containers. The dev `docker-compose.yml` is distinct from the deployment bundle in `infra/compose/`, which uses generated passwords and a private network.
-- **CORS:** `gateway` reads allowed origins from `GATEWAY_CORS_ORIGINS` (default `http://127.0.0.1:13000`) from M2.
+- **CORS:** `gateway` reads allowed origins from `GATEWAY_CORS_ORIGINS` (default `http://127.0.0.1:19483`, the console) from M2.
 - **Datasets:** development and CI use the synthetic dataset in `fixtures/` only; tests never download real extracts (TC-008 uses a local HTTP fixture server).
 
 ## Repository and workspace
@@ -140,11 +140,26 @@ Every server app has a contract package. List every consumer, including other se
 
 | Provider | Contract | Consumers | Consumer auth | Compatibility rule |
 |---|---|---|---|---|
-| gateway | packages/contracts (`openapi/gateway.v1.yaml`) | cli (remote mode), console, mcp, internal applications, sdks/typescript, sdks/dart | Application and agent credentials; operator credentials for the CLI and console | Installed-client window (below): additive within `/v1` |
+| gateway | packages/contracts (`openapi/gateway.v1.yaml`) | cli (remote mode), console, mcp, internal applications (servers of Chitty Logistics and RaveConnect Logistics: Internal applications, below), sdks/typescript, sdks/dart | Application and agent credentials; operator credentials for the CLI and console | Installed-client window (below): additive within `/v1` |
 | mcp | packages/contracts (`mcp/tools.v1.json`) | AI agents (MCP clients), cli (`starpath mcp tools`) | Agent credentials (stdio) or MCP authorization (Streamable HTTP) | Tool schemas versioned; additive within a version |
-| tracking | packages/contracts (`openapi/tracking.v1.yaml`, `asyncapi/tracking.v1.yaml`) | Tracked devices, internal applications, sdks | Session-scoped device tokens; application credentials | Installed-client window |
+| tracking | packages/contracts (`openapi/tracking.v1.yaml`, `asyncapi/tracking.v1.yaml`) | Tracked devices (Chitty's driver-mobile-app, RaveConnect's drivers-app), internal applications, sdks | Session-scoped device tokens; application credentials | Installed-client window |
 | pipeline | packages/contracts (`schemas/*.v1.json`) | cli (local bootstrap), gateway (dataset status, from M2) | Local Compose network only; service credentials from M2 | Deploy-together: cli and pipeline ship at the same version |
 | gateway | packages/contracts | mcp (server-to-server) | The calling agent's own credential, never a shared super-credential | Rolling-deploy window |
+
+### Internal applications
+The first applications on a Starpath deployment are the owner's own products, both in Nigeria. What they need, and from which milestone, sets the order of priorities inside each milestone:
+
+| Application | What it is | Starpath capabilities it uses | Needs them for |
+|---|---|---|---|
+| Chitty Logistics | Ride-hailing: rides now and scheduled, within a state and between states | Routes and matrices (car profile) for fares and nearest-driver matching; geocoding, reverse geocoding and place search for pickups and drop-offs; tiles and styles in web (Vue) and Flutter apps; tracking sessions with device tokens for drivers, nearby search, live positions and history; later map matching and geofences for off-route alerts (M9) | Its M2 (ride now): Starpath M3 to M6 |
+| RaveConnect Logistics | Deliveries from nearby stores, with a partner API | Routes and matrices (motorcycle and car profiles) for delivery fees, ETAs, nearest-store sourcing and dispatch; geocoding and place search for addresses and store locations; tiles and styles in Vue web and Tauri apps; tracking sessions with device tokens for drivers, nearby search, live positions | Its M1 (store locations): Starpath M4, M5; its M2 (orders): M3 to M6 |
+
+How they integrate (their TECHNICAL.md, Geospatial services):
+- Each has its own application per environment. Only their servers hold its credential; their servers call the gateway and relay live positions to their own users, applying their own permissions.
+- Their driver apps send positions straight to `tracking` with the session-scoped device tokens their servers obtain (FT-049).
+- Their browser and mobile clients need map tiles and styles without holding an application credential: client tokens (FT-097, proposed; Open decisions, below).
+- Both build against a stand-in of their own until the Starpath milestones they need are deployed, so Starpath's contracts (`openapi/gateway.v1.yaml`, `openapi/tracking.v1.yaml`, `asyncapi/tracking.v1.yaml`) are what they code against; changes follow the compatibility rules below.
+- Coverage: their deployment needs a Nigeria extract (PRD, Open decisions).
 
 ### API compatibility
 - Clients and servers use generated or shared types from the contract package; they don't hand-write request shapes.
@@ -211,7 +226,8 @@ The owner asked whether hot-path services should be written in Rust. Recommendat
 - **Rule:** `tracking` sits behind its own contract (OpenAPI and AsyncAPI in `packages/contracts`), so it can be rewritten without touching its clients. If the M6 load test, after profiling, misses the NFR-001 targets for connections per host, ingest rate or p99 latency on the reference host, write a new ADR to rebuild `tracking` (or just its ingest path) in Rust. Apply the same test to any other service that turns out to be compute-bound.
 
 ## Open decisions and approval
-- Geocoder (ADR-006), remote MCP authorization, job queue, traffic data: see PRD.md, Open decisions.
+- Geocoder (ADR-006), remote MCP authorization, job queue, traffic data, client tokens: see PRD.md, Open decisions.
+- **Client tokens for applications' own clients** (FT-097, proposed): drafted as `POST /v1/client-tokens`, called by an application's server with its credential, returning a token that only reads that application's tiles, styles and tile metadata, expires after `CLIENT_TOKEN_TTL_SECONDS` (default 900), is sent by MapLibre as a header or query parameter, and is accepted only from the application's registered client origins (CORS). It never grants routing, places, tracking or anything that writes. The alternative is each application proxying tiles through its own server. Decide when M4 is planned.
 - Console framework: decided when M4 is planned.
 - CLI code signing: Windows certificate and Apple Developer ID, or unsigned binaries with checksums and Sigstore signatures for internal use (DEPLOYMENT.md, Desktop releases).
 - Approval: {{Human approver, revision}}
