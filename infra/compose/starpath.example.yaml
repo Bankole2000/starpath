@@ -22,9 +22,11 @@ network:
 dataset:
   # The regional OpenStreetMap extract `starpath data import` downloads. Development and
   # tests use the bundled synthetic dataset instead (`starpath data import --synthetic`).
-  region: monaco
-  sourceUrl: https://download.geofabrik.de/europe/monaco-latest.osm.pbf
-  checksumUrl: https://download.geofabrik.de/europe/monaco-latest.osm.pbf.md5
+  # Nigeria is the first deployment's region (docs/PRD.md, Open decisions); the mirror is
+  # still an open decision there, so check it before the first real import.
+  region: nigeria
+  sourceUrl: https://download.geofabrik.de/africa/nigeria-latest.osm.pbf
+  checksumUrl: https://download.geofabrik.de/africa/nigeria-latest.osm.pbf.md5
   licence: ODbL-1.0
 
 logging:
