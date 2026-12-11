@@ -123,7 +123,7 @@ A journey is what one user does to reach a goal, as features in order. The Miles
 | J-03 | Register applications and agents | U-01 | Give each application and agent its own scoped, auditable access | FT-014, FT-015, FT-016, FT-017, FT-018, FT-019, FT-020, FT-021, FT-022, FT-023 | M2 |
 | J-04 | Discover and call Starpath as an agent or developer | U-04 | Find what Starpath can do and call it safely, with approval for sensitive operations | FT-024, FT-025, FT-026, FT-027, FT-028, FT-029 | M2 |
 | J-05 | Calculate routes | U-03 | Get routes, ETAs and matrices for the right vehicle from a known graph version | FT-030, FT-031, FT-032, FT-033, FT-034, FT-035 | M3 |
-| J-06 | Display maps | U-02 | Show shared base maps in each application's own style, with routes drawn on them | FT-036, FT-037, FT-038, FT-039, FT-040, FT-041 | M4 |
+| J-06 | Display maps | U-02 | Show shared base maps in each application's own style, with routes drawn on them | FT-036, FT-037, FT-038, FT-039, FT-097, FT-040, FT-041 | M4 |
 | J-07 | Find places | U-03 | Turn addresses into coordinates and back, and keep application-specific locations private | FT-042, FT-043, FT-044, FT-045, FT-046, FT-047, FT-048 | M5 |
 | J-08 | Track live entities | U-06 | Follow consented, authorized entities in real time without leaking them across applications | FT-049, FT-050, FT-051, FT-052, FT-053, FT-054, FT-055, FT-056, FT-057 | M6 |
 | J-09 | Edit and publish map data | U-05 | Correct the map and see the change in routing, tiles and search, with rollback | FT-058, FT-059, FT-060, FT-061, FT-062, FT-063, FT-064, FT-065 | M7 |
@@ -233,6 +233,7 @@ A journey is what one user does to reach a goal, as features in order. The Miles
 | FT-094 | U-02 Application developer | A-24 discovers | R-31 API description | Machine-readable, with generated clients | S-01, S-03 | `starpath dev docs` and `dev generate-client` produce documentation and typed clients from the contracts | Should | FT-029 | J-14 | FR-009 | approved |
 | FT-095 | U-02 Application developer | A-01 creates | R-30 Tenant | Self-service | S-03, S-06 | An external organization signs up and gets an isolated tenant | Won't | FT-014 | J-15 | FR-030 | approved |
 | FT-096 | U-08 System | A-11 records | R-28 Usage metrics | Per tenant, for billing | S-03 | Usage is metered per tenant | Won't | FT-095 | J-15 | FR-030 | approved |
+| FT-097 | U-03 Internal application | A-01 creates | R-07 Credential | Short-lived, read-only client token for its own browser and mobile clients: its tiles, styles and tile metadata only | S-03 | The application's clients load its map with the token, from its registered origins, until it expires; the token can do nothing else | Must | FT-014, FT-039 | J-06 | — (new) | proposed |
 
 ## Coverage matrix
 Generated from the Features table (approved and proposed features only); don't edit it by hand. Each cell lists the actions a user can take on a resource. An empty cell is not an error, but it is worth a look: who can change or remove this resource?
@@ -242,7 +243,7 @@ Generated from the Features table (approved and proposed features only); don't e
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | U-01 Platform operator | installs, diagnoses, starts, stops | views | views | imports, views, diagnoses, publishes, rolls back | creates, edits | creates | creates, revokes, authenticates | views | approves | builds, publishes |  |  | builds, publishes |  | builds |  |  |  |  |  |  |  |  |  |  |  | backs up, restores | views |  |  |  |  |
 | U-02 Application developer | starts |  |  |  |  |  |  |  |  |  | views, calculates |  | views | creates | searches |  |  |  |  |  |  |  |  |  |  |  |  |  |  | creates | discovers |  |
-| U-03 Internal application |  |  |  |  |  |  | authenticates |  |  |  | calculates | calculates | views |  | searches | creates, edits, removes | creates, removes | subscribes, searches, views |  |  | creates, subscribes | calculates | calculates |  | creates |  |  |  | calculates |  |  |  |
+| U-03 Internal application |  |  |  |  |  |  | authenticates, creates |  |  |  | calculates | calculates | views |  | searches | creates, edits, removes | creates, removes | subscribes, searches, views |  |  | creates, subscribes | calculates | calculates |  | creates |  |  |  | calculates |  |  |  |
 | U-04 AI agent |  | views |  |  |  |  | authenticates |  | submits |  |  |  | discovers |  |  |  |  | views | submits |  |  |  |  | creates, views, cancels, calculates |  | discovers |  |  |  |  |  |  |
 | U-05 Data editor |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | submits, approves | approves |  |  |  |  |  |  |  |  |  |  |  | creates |
 | U-06 Tracked device |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | sends |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -258,6 +259,7 @@ Questions found while building the lists that the features don't answer yet. Eac
 - Who approves map changes when there is only one editor (FT-061, "changes by other editors"): drafted as a setting, `ATLAS_REQUIRE_SECOND_REVIEWER` (default true), that a solo operator can turn off.
 - Whether agents are owned by an operator, an application, or both (R-06 "Belongs to") is not in the spec; drafted as both.
 - The Cloud stretch goal (J-15) is drafted with priority Won't, so it is visible but not planned.
+- Maps in an application's own clients: browsers and mobile apps can't hold the application's credential, so FT-039 alone doesn't let them load tiles. FT-097 (proposed) adds short-lived, read-only client tokens; the alternative is each application proxying tiles (PRD, Open decisions).
 
 ## Not features
 Requirements that are not user + action + resource stay in the PRD: quality targets (NFR-), constraints, and "works on every surface" requirements, which the Surfaces list covers.

@@ -140,15 +140,15 @@ jobs:
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: starpath
-        ports: ['127.0.0.1:15432:5432']
+        ports: ['127.0.0.1:19432:5432']
         options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d starpath" --health-interval 5s --health-retries 10
       redis:
         image: redis:8-alpine
-        ports: ['127.0.0.1:16379:6379']
+        ports: ['127.0.0.1:19479:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
-      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:16379/0
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:19432/starpath?sslmode=disable
+      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:19479/0
     defaults:
       run:
         working-directory: apps/pipeline
@@ -192,15 +192,15 @@ jobs:
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: starpath
-        ports: ['127.0.0.1:15432:5432']
+        ports: ['127.0.0.1:19432:5432']
         options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d starpath" --health-interval 5s --health-retries 10
       redis:
         image: redis:8-alpine
-        ports: ['127.0.0.1:16379:6379']
+        ports: ['127.0.0.1:19479:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
-      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:15432/starpath?sslmode=disable
-      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:16379/0
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:19432/starpath?sslmode=disable
+      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:19479/0
     steps:
       - uses: actions/checkout@v7
       - id: mods
