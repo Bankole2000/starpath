@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/config-validation.v1.json",
+  "title": "ConfigValidation",
+  "description": "Output of `starpath config validate --json` when the configuration is valid. An invalid one gives the CONFIG_INVALID error body instead, with every problem in details.problems (path, source, message), and exit code 2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["valid", "path", "deployment"],
+  "properties": {
+    "valid": { "type": "boolean", "const": true },
+    "path": { "description": "Absolute path of the configuration file.", "type": "string", "minLength": 1 },
+    "deployment": { "description": "The deployment's name.", "type": "string", "minLength": 1 }
+  }
+}

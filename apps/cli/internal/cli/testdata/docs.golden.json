@@ -64,8 +64,11 @@
       "runnable": true,
       "subcommands": [
         "completion",
+        "config",
         "docs",
+        "doctor",
         "help",
+        "init",
         "version"
       ]
     },
@@ -84,9 +87,34 @@
       "runnable": true
     },
     {
+      "path": "starpath config",
+      "usage": "starpath config",
+      "short": "Work with starpath.yaml",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "validate"
+      ]
+    },
+    {
+      "path": "starpath config validate",
+      "usage": "starpath config validate",
+      "short": "Check starpath.yaml against its schema; list every problem with its path (exit 2)",
+      "flags": [],
+      "runnable": true
+    },
+    {
       "path": "starpath docs",
       "usage": "starpath docs [flags]",
       "short": "Print the documentation of every command (use --json for tools and agents)",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath doctor",
+      "usage": "starpath doctor",
+      "short": "Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix",
+      "long": "Check the host and the deployment's configuration before `starpath up`.\nExit codes: 0 when nothing failed, 3 when Docker or Docker Compose is the problem, 1 otherwise.\nMinimums: STARPATH_DOCTOR_MIN_DISK_GB (default 10 GB free for the data folder), STARPATH_DOCTOR_MIN_MEMORY_GB (default 4 GB for Docker).",
       "flags": [],
       "runnable": true
     },
@@ -96,6 +124,33 @@
       "short": "Help about any command",
       "long": "Help provides help for any command in the application.\nSimply type starpath help [path to command] for full details.",
       "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath init",
+      "usage": "starpath init [flags]",
+      "short": "Create a deployment: starpath.yaml, the Compose bundle and generated secrets",
+      "long": "Create a deployment folder: starpath.yaml, compose.yaml and the images it builds, a .env\nfor Compose, generated passwords in secrets/ (mode 0600) and the data folder.\nIt refuses to overwrite a deployment without --force; existing secrets are always kept.",
+      "flags": [
+        {
+          "name": "dir",
+          "type": "string",
+          "default": ".",
+          "usage": "deployment folder (created if missing)"
+        },
+        {
+          "name": "force",
+          "type": "bool",
+          "default": "false",
+          "usage": "rewrite an existing deployment's files (secrets are kept)"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": "starpath",
+          "usage": "deployment name (lower case letters, digits and hyphens)"
+        }
+      ],
       "runnable": true
     },
     {

@@ -3,8 +3,11 @@ starpath 1.2.3
 Commands
   starpath                      Run and operate a Starpath geospatial deployment
   starpath completion           Print the shell completion script
+  starpath config validate      Check starpath.yaml against its schema; list every problem with its path (exit 2)
   starpath docs                 Print the documentation of every command (use --json for tools and agents)
+  starpath doctor               Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix
   starpath help                 Help about any command
+  starpath init                 Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   starpath version              Print the starpath version
 
 Global flags

@@ -1,0 +1,5 @@
+{ "ok": false, "checks": [
+  { "name": "docker", "status": "failed", "detail": "Cannot connect to the Docker daemon.", "fix": "Start Docker Desktop, or the docker service (sudo systemctl start docker)." },
+  { "name": "disk", "status": "ok", "detail": "120 GB free in /srv/starpath/data (minimum 10 GB)" },
+  { "name": "config", "status": "skipped", "detail": "No starpath.yaml here.", "fix": "Run starpath init." }
+] }

@@ -1,0 +1,4 @@
+[
+  { "description": "unknown status", "expectPaths": ["/checks/0/status"], "document": { "ok": true, "checks": [{ "name": "docker", "status": "fine" }] } },
+  { "description": "missing ok", "expectPaths": [""], "document": { "checks": [] } }
+]

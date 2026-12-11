@@ -1,0 +1,164 @@
+package deploy
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/Bankole2000/starpath/packages/contracts"
+	"github.com/Bankole2000/starpath/packages/contracts/gen"
+	"github.com/Bankole2000/starpath/packages/core/config"
+	"github.com/Bankole2000/starpath/packages/core/errs"
+)
+
+var hexSecret = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func validResult(t *testing.T, res gen.InitResult) {
+	t.Helper()
+	if err := contracts.Validate(contracts.SchemaInitResult, toDoc(t, res)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TC-001 (first part): init writes starpath.yaml, compose.yaml and secrets/ (mode 0600).
+func TestInitWritesADeployment(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "new", "deployment")
+	res, err := Init(InitOptions{Dir: dir, Name: "demo", Version: "1.2.3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validResult(t, res)
+
+	want := []string{"starpath.yaml", ".env", "compose.yaml", "images/postgis/Dockerfile", "images/postgis/initdb-postgis.sql", "secrets/postgres_password", "secrets/redis_password"}
+	var got []string
+	for _, f := range res.Files {
+		got = append(got, f.Path)
+		if f.Action != gen.InitResultFilesElemActionCreated {
+			t.Errorf("%s: %s, want created", f.Path, f.Action)
+		}
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("files %v, want %v", got, want)
+	}
+
+	loaded, err := config.Load(filepath.Join(dir, "starpath.yaml"), func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("the written starpath.yaml is invalid: %v", err)
+	}
+	if loaded.Config.Deployment.Name != "demo" {
+		t.Errorf("deployment.name = %q", loaded.Config.Deployment.Name)
+	}
+
+	for _, name := range Secrets {
+		path := filepath.Join(dir, "secrets", name)
+		if s := read(t, path); !hexSecret.MatchString(s) {
+			t.Errorf("%s is not 64 hex characters without a line ending: %q", name, s)
+		}
+		if runtime.GOOS != "windows" {
+			if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+				t.Errorf("%s has mode %v, want 0600", name, info.Mode().Perm())
+			}
+			if info, _ := os.Stat(filepath.Dir(path)); info.Mode().Perm() != 0o700 {
+				t.Errorf("secrets/ has mode %v, want 0700", info.Mode().Perm())
+			}
+		}
+	}
+	if read(t, filepath.Join(dir, "secrets", "postgres_password")) == read(t, filepath.Join(dir, "secrets", "redis_password")) {
+		t.Error("the two passwords are the same")
+	}
+
+	env := read(t, filepath.Join(dir, ".env"))
+	for _, line := range []string{"COMPOSE_PROJECT_NAME=demo", "STARPATH_VERSION=1.2.3", "STARPATH_DATA_DIR='" + res.DataDir + "'", "STARPATH_LOG_LEVEL=info"} {
+		if !strings.Contains(env, line+"\n") {
+			t.Errorf(".env lacks %q:\n%s", line, env)
+		}
+	}
+	if res.DataDir != filepath.Join(res.Directory, "data") {
+		t.Errorf("dataDir %s", res.DataDir)
+	}
+	if info, err := os.Stat(res.DataDir); err != nil || !info.IsDir() {
+		t.Errorf("the data folder was not created: %v", err)
+	}
+	if read(t, filepath.Join(dir, "compose.yaml")) == "" {
+		t.Error("compose.yaml is empty")
+	}
+}
+
+// TC-001 (second part): a second init refuses without --force.
+func TestInitRefusesToOverwriteWithoutForce(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(InitOptions{Dir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "starpath.yaml"), []byte("# edited\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Init(InitOptions{Dir: dir})
+	if !errs.Is(err, gen.ErrDeploymentExists) {
+		t.Fatalf("want DEPLOYMENT_EXISTS, got %v", err)
+	}
+	if read(t, filepath.Join(dir, "starpath.yaml")) != "# edited\n" {
+		t.Fatal("the refused init changed starpath.yaml")
+	}
+}
+
+func TestForceRewritesFilesButKeepsSecrets(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(InitOptions{Dir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	pw := read(t, filepath.Join(dir, "secrets", "postgres_password"))
+	res, err := Init(InitOptions{Dir: dir, Name: "renamed", Force: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validResult(t, res)
+	actions := map[string]gen.InitResultFilesElemAction{}
+	for _, f := range res.Files {
+		actions[f.Path] = f.Action
+	}
+	if actions["starpath.yaml"] != gen.InitResultFilesElemActionOverwritten || actions["secrets/postgres_password"] != gen.InitResultFilesElemActionKept {
+		t.Fatalf("actions %v", actions)
+	}
+	if read(t, filepath.Join(dir, "secrets", "postgres_password")) != pw {
+		t.Fatal("--force replaced an existing secret")
+	}
+	if !strings.Contains(read(t, filepath.Join(dir, "starpath.yaml")), "name: renamed") {
+		t.Fatal("--force didn't rewrite starpath.yaml")
+	}
+}
+
+func TestDryRunWritesNothing(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "d")
+	res, err := Init(InitOptions{Dir: dir, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	validResult(t, res)
+	if !res.DryRun || len(res.Files) == 0 {
+		t.Fatalf("result %+v", res)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("dry run created the folder: %v", err)
+	}
+}
+
+func TestInvalidNameIsAUsageError(t *testing.T) {
+	for _, name := range []string{"Demo", "1demo", "has space", strings.Repeat("a", 64)} {
+		if _, err := Init(InitOptions{Dir: t.TempDir(), Name: name}); !errs.Is(err, gen.ErrUsageInvalid) {
+			t.Errorf("%q: want USAGE_INVALID, got %v", name, err)
+		}
+	}
+}

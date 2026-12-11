@@ -92,6 +92,20 @@ type ConfigRedis struct {
 	Port int `json:"port,omitempty,omitzero" yaml:"port,omitempty"`
 }
 
+// Output of `starpath config validate --json` when the configuration is valid. An
+// invalid one gives the CONFIG_INVALID error body instead, with every problem in
+// details.problems (path, source, message), and exit code 2.
+type ConfigValidation struct {
+	// The deployment's name.
+	Deployment string `json:"deployment" yaml:"deployment"`
+
+	// Absolute path of the configuration file.
+	Path string `json:"path" yaml:"path"`
+
+	// Valid corresponds to the JSON schema field "valid".
+	Valid bool `json:"valid" yaml:"valid"`
+}
+
 type DatasetProblem struct {
 	// Code corresponds to the JSON schema field "code".
 	Code string `json:"code" yaml:"code"`
@@ -149,6 +163,38 @@ type DatasetVersion struct {
 	Validation DatasetValidation `json:"validation" yaml:"validation"`
 }
 
+type DoctorCheck struct {
+	// What was found. Never contains secrets.
+	Detail *string `json:"detail,omitempty,omitzero" yaml:"detail,omitempty"`
+
+	// What to do about a warning or failure.
+	Fix *string `json:"fix,omitempty,omitzero" yaml:"fix,omitempty"`
+
+	// e.g. docker, compose, port-19480, disk, memory, config.
+	Name string `json:"name" yaml:"name"`
+
+	// Status corresponds to the JSON schema field "status".
+	Status DoctorReportChecksElemStatus `json:"status" yaml:"status"`
+}
+
+// Output of `starpath doctor --json`: one entry per host and configuration check,
+// each problem with a fix. Exit code 3 when Docker or Compose is the problem, 1
+// for other problems, 0 when ok.
+type DoctorReport struct {
+	// Checks corresponds to the JSON schema field "checks".
+	Checks []DoctorCheck `json:"checks" yaml:"checks"`
+
+	// True when no check failed (warnings allowed).
+	Ok bool `json:"ok" yaml:"ok"`
+}
+
+type DoctorReportChecksElemStatus string
+
+const DoctorReportChecksElemStatusFailed DoctorReportChecksElemStatus = "failed"
+const DoctorReportChecksElemStatusOk DoctorReportChecksElemStatus = "ok"
+const DoctorReportChecksElemStatusSkipped DoctorReportChecksElemStatus = "skipped"
+const DoctorReportChecksElemStatusWarning DoctorReportChecksElemStatus = "warning"
+
 // The error body every Starpath interface returns (docs/TECHNICAL.md, Error
 // handling). Codes are listed in errors.md and never change meaning.
 type ErrorBody struct {
@@ -183,6 +229,40 @@ type HealthCheck struct {
 	// Ok corresponds to the JSON schema field "ok".
 	Ok bool `json:"ok" yaml:"ok"`
 }
+
+type InitFile struct {
+	// created: new file; overwritten: replaced (--force); kept: left as it was
+	// (existing secrets are never replaced).
+	Action InitResultFilesElemAction `json:"action" yaml:"action"`
+
+	// Path relative to the deployment folder, with forward slashes.
+	Path string `json:"path" yaml:"path"`
+}
+
+// Output of `starpath init --json`: the deployment folder and what happened to
+// each file. With --dry-run nothing is written and actions say what would happen.
+type InitResult struct {
+	// Absolute path of the data folder.
+	DataDir string `json:"dataDir" yaml:"dataDir"`
+
+	// The deployment's name (deployment.name).
+	Deployment string `json:"deployment" yaml:"deployment"`
+
+	// Absolute path of the deployment folder.
+	Directory string `json:"directory" yaml:"directory"`
+
+	// DryRun corresponds to the JSON schema field "dryRun".
+	DryRun bool `json:"dryRun" yaml:"dryRun"`
+
+	// Files corresponds to the JSON schema field "files".
+	Files []InitFile `json:"files" yaml:"files"`
+}
+
+type InitResultFilesElemAction string
+
+const InitResultFilesElemActionCreated InitResultFilesElemAction = "created"
+const InitResultFilesElemActionKept InitResultFilesElemAction = "kept"
+const InitResultFilesElemActionOverwritten InitResultFilesElemAction = "overwritten"
 
 // Output of `pipeline migrate up --json` (docs/ROADMAP.md, M1 wave contract): the
 // migrations this run applied (empty when the schema was already current) and the
