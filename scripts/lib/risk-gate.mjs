@@ -7,7 +7,9 @@
 //   - the PR has the human:merge-ok label (a human approved this exact head commit), or
 //   - it is low risk AND an agent review of its head commit says "Verdict: Approve", or
 //   - it is medium risk AND that approving review is independent: posted by a different
-//     agent session than the author's, with a "Scope and risk" section.
+//     agent session than the author's, with a "Scope and risk" section, or
+//   - it is low or medium risk AND a dependency bot (rules.dependencyBots) opened it:
+//     dependency updates need no agent review; CI (ci-ok) still has to pass.
 // New commits remove human:merge-ok and agent:reviewed, so approvals never carry over to
 // code nobody looked at.
 import { readFileSync } from 'node:fs';
@@ -66,6 +68,7 @@ export async function run({ github, context, core, rulesPath = '.github/risk-rul
   const verdict = latest ? latest.body.match(VERDICT)[1] : null;
   const independent = latest ? independentReview(pr.body, latest.body) : { ok: false, why: 'no review yet' };
   const humanOk = labels.includes(rules.humanOkLabel);
+  const bot = (rules.dependencyBots ?? []).includes(pr.user?.login) ? pr.user.login : null;
 
   const lines = [
     `Risk: **${risk.level}**`,
@@ -76,7 +79,7 @@ export async function run({ github, context, core, rulesPath = '.github/risk-rul
   await core.summary.addRaw(lines.join('\n')).write();
   core.info(lines.join('\n'));
 
-  const result = decide({ draft: pr.draft, humanOk, risk, verdict, independent, rules });
+  const result = decide({ draft: pr.draft, humanOk, risk, verdict, independent, rules, bot });
   core.info(`${result.state}: ${result.description}`);
   // The result is a commit status on the head commit, the "risk-gate" required check. The
   // job itself only fails on errors: a pull_request_target run belongs to the base branch.
@@ -89,12 +92,13 @@ export async function run({ github, context, core, rulesPath = '.github/risk-rul
 }
 
 /** The gate's decision, as a commit status: success, failure or pending. */
-export function decide({ draft, humanOk, risk, verdict, independent = { ok: true }, rules }) {
+export function decide({ draft, humanOk, risk, verdict, independent = { ok: true }, rules, bot = null }) {
   if (draft) return { state: 'pending', description: 'Draft: checked again when marked ready.' };
   if (humanOk) return { state: 'success', description: `Approved by a human (${rules.humanOkLabel}).` };
   if (risk.level === 'high') {
     return { state: 'failure', description: `High risk: needs ${rules.humanOkLabel} or a human merge. ${risk.reasons[0] ?? ''}` };
   }
+  if (bot) return { state: 'success', description: `Dependency update by ${bot}: no agent review needed (${risk.level} risk); merges once CI passes.` };
   if (verdict !== 'Approve') {
     return verdict
       ? { state: 'failure', description: `Agent review of the head commit: ${verdict}.` }

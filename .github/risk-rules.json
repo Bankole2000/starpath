@@ -1,5 +1,5 @@
 {
-  "$comment": "Read by the risk-gate workflow and `scripts/agent` (docs/GITHUB.md, Merging and the risk gate). A PR is HIGH risk if a changed file matches high.paths, a path under keywordScope has a high.keywords segment, a migration changes an existing file or has destructive SQL, a contract has a breaking change, or it has a high.labels label: it merges only with human:merge-ok or a human merge. MEDIUM risk (medium.paths, medium.keywords, new additive migrations, additive contract changes) merges after an approving review by a different agent session than the author's. Everything else is LOW risk and merges after any approving agent review. autoMerge: scripts/agent pr turns on auto-merge, but only once the default branch requires every check in requiredChecks. Changes to this file are themselves high risk.",
+  "$comment": "Read by the risk-gate workflow and `scripts/agent` (docs/GITHUB.md, Merging and the risk gate). A PR is HIGH risk if a changed file matches high.paths, a path under keywordScope has a high.keywords segment, a migration changes an existing file or has destructive SQL, a contract has a breaking change, or it has a high.labels label: it merges only with human:merge-ok or a human merge. MEDIUM risk (medium.paths, medium.keywords, new additive migrations, additive contract changes) merges after an approving review by a different agent session than the author's. Everything else is LOW risk and merges after any approving agent review. Pull requests opened by a dependencyBots account (dependency updates) need no agent review: low and medium risk ones pass once CI passes; high risk ones still need a human. autoMerge: scripts/agent pr turns on auto-merge, but only once the default branch requires every check in requiredChecks. Changes to this file are themselves high risk.",
   "high": {
     "paths": [
       "infra/**",
@@ -34,6 +34,7 @@
     ],
     "keywords": ["auth", "session", "sessions", "permission", "permissions", "role", "roles", "password", "passwords", "token", "tokens"]
   },
+  "dependencyBots": ["dependabot[bot]"],
   "keywordScope": ["apps/**"],
   "migrationFiles": ["**/migrations/**"],
   "destructiveSql": "\\b(DROP|TRUNCATE|RENAME)\\b|\\bDELETE\\s+FROM\\b|\\bUPDATE\\s+\\S+\\s+SET\\b|\\bALTER\\s+COLUMN\\b|\\bSET\\s+NOT\\s+NULL\\b",
