@@ -16,10 +16,11 @@ import (
 
 // Generated type for each schema, to check that valid examples decode into it strictly.
 var typeFor = map[string]func() any{
-	contracts.SchemaConfig:         func() any { return &gen.Config{} },
-	contracts.SchemaError:          func() any { return &gen.ErrorBody{} },
-	contracts.SchemaStatus:         func() any { return &gen.Status{} },
-	contracts.SchemaDatasetVersion: func() any { return &gen.DatasetVersion{} },
+	contracts.SchemaConfig:          func() any { return &gen.Config{} },
+	contracts.SchemaError:           func() any { return &gen.ErrorBody{} },
+	contracts.SchemaStatus:          func() any { return &gen.Status{} },
+	contracts.SchemaDatasetVersion:  func() any { return &gen.DatasetVersion{} },
+	contracts.SchemaMigrationResult: func() any { return &gen.MigrationResult{} },
 }
 
 func TestEverySchemaCompilesAndHasExamples(t *testing.T) {
