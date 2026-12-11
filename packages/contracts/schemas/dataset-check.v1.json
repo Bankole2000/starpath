@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-check.v1.json",
+  "title": "DatasetCheck",
+  "description": "Output of `pipeline data validate <id>` (API-005): the stored file checked again against its recorded checksum, then read again as a PBF file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "ok", "sha256", "sizeBytes", "validation"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^ds_[0-9a-f]{12}$" },
+    "ok": {
+      "description": "True when the stored file matches its recorded SHA-256 and reads as a valid, non-empty PBF file.",
+      "type": "boolean"
+    },
+    "sha256": {
+      "description": "The SHA-256 of the stored file as it is now.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sizeBytes": { "type": "integer", "minimum": 0 },
+    "validation": { "$ref": "dataset-version.v1.json#/$defs/validation" }
+  }
+}

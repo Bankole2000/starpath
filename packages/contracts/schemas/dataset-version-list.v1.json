@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version-list.v1.json",
+  "title": "DatasetVersionList",
+  "description": "Output of `pipeline data versions` (API-004): every imported dataset version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versions"],
+  "properties": {
+    "versions": {
+      "description": "Newest import first.",
+      "type": "array",
+      "items": { "$ref": "dataset-version.v1.json" }
+    }
+  }
+}

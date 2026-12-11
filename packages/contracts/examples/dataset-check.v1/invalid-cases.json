@@ -1,0 +1,4 @@
+[
+  { "description": "validation missing", "expectPaths": [""], "document": { "id": "ds_3f2a9c0d1e4b", "ok": true, "sha256": "3f2a9c0d1e4b5a6978877665544332211000ffeeddccbbaa9988776655443322", "sizeBytes": 1 } },
+  { "description": "problem code not UPPER_SNAKE_CASE", "expectPaths": ["/validation/problems/0/code"], "document": { "id": "ds_3f2a9c0d1e4b", "ok": false, "sha256": "3f2a9c0d1e4b5a6978877665544332211000ffeeddccbbaa9988776655443322", "sizeBytes": 1, "validation": { "ok": false, "nodes": 0, "ways": 0, "relations": 0, "problems": [ { "code": "bad code", "message": "x" } ] } } }
+]
