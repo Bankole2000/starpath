@@ -7,12 +7,12 @@ import { run } from '../lib/risk-gate.mjs';
 const rulesPath = fileURLToPath(new URL('../../.github/risk-rules.json', import.meta.url));
 const HEAD = 'a'.repeat(40);
 
-function fakeGitHub({ files, labels = [], reviews = [], draft = false, contents = {}, body = '' }) {
+function fakeGitHub({ files, labels = [], reviews = [], draft = false, contents = {}, body = '', user = { login: 'owner' } }) {
   const state = { labels: [...labels], statuses: [], removed: [], added: [] };
   const api = {
     rest: {
       pulls: {
-        get: async () => ({ data: { number: 5, draft, body, head: { sha: HEAD }, base: { sha: 'b'.repeat(40) }, labels: state.labels.map((name) => ({ name })) } }),
+        get: async () => ({ data: { number: 5, draft, body, user, head: { sha: HEAD }, base: { sha: 'b'.repeat(40) }, labels: state.labels.map((name) => ({ name })) } }),
         listFiles: 'listFiles',
         listReviews: 'listReviews',
       },
@@ -120,4 +120,13 @@ test('migrations: new additive ones are medium; destructive or edited ones are h
   assert.match(drop.status.description, /destructive migration: DROP/);
   const edited = await gate({ files: [{ filename: f, status: 'modified' }], reviews: [review(independent('reviewer-1'))] });
   assert.equal(edited.status.state, 'failure');
+});
+
+test('dependency bot PRs pass without an agent review unless they are high risk', async () => {
+  const bot = { login: 'dependabot[bot]' };
+  assert.equal((await gate({ files: ['packages/core/go.mod'], user: bot })).status.state, 'success');
+  assert.equal((await gate({ files: ['apps/cli/go.sum'], user: bot })).status.state, 'success');
+  assert.equal((await gate({ files: ['.github/workflows/ci.yml'], user: bot })).status.state, 'failure');
+  // Anyone else still needs the review.
+  assert.equal((await gate({ files: ['apps/cli/go.sum'], user: { login: 'someone' } })).status.state, 'pending');
 });
