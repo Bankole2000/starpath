@@ -1,0 +1,13 @@
+{
+  "id": "ds_4d13759092f5",
+  "ok": true,
+  "sha256": "4d13759092f56aea907dd0f53e3835beb488765e6a29af5bdea8776929944c4c",
+  "sizeBytes": 1407,
+  "validation": {
+    "nodes": 50,
+    "ok": true,
+    "problems": [],
+    "relations": 1,
+    "ways": 16
+  }
+}

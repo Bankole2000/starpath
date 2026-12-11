@@ -65,6 +65,7 @@
       "subcommands": [
         "completion",
         "config",
+        "data",
         "docs",
         "doctor",
         "down",
@@ -104,6 +105,79 @@
       "path": "starpath config validate",
       "usage": "starpath config validate",
       "short": "Check starpath.yaml against its schema; list every problem with its path (exit 2)",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath data",
+      "usage": "starpath data",
+      "short": "Import and inspect dataset versions",
+      "long": "Import OSM extracts as immutable dataset versions, list them and check them again.\nEach command runs the pipeline with `docker compose run --rm pipeline`; start the deployment\nwith `starpath up` first.",
+      "flags": [],
+      "runnable": true,
+      "subcommands": [
+        "import",
+        "validate",
+        "versions"
+      ]
+    },
+    {
+      "path": "starpath data import",
+      "usage": "starpath data import [flags]",
+      "short": "Download, verify and validate an OSM extract and record it as a dataset version",
+      "long": "Download the OSM extract (resuming an interrupted download), verify it against its published\nSHA-256 or MD5 checksum, validate it and record it as an immutable dataset version.\nWithout flags it imports the dataset configured in starpath.yaml (dataset.sourceUrl,\nchecksumUrl, region, licence); flags override the configuration. --synthetic imports the\nbundled synthetic town offline. Importing a file that is already imported fails with\nDATASET_ALREADY_IMPORTED, or prints the existing version with --if-absent.",
+      "flags": [
+        {
+          "name": "checksum-url",
+          "type": "string",
+          "default": "",
+          "usage": "URL of its published SHA-256 or MD5 checksum (default: dataset.checksumUrl)"
+        },
+        {
+          "name": "if-absent",
+          "type": "bool",
+          "default": "false",
+          "usage": "print the existing version instead of failing when it was imported already"
+        },
+        {
+          "name": "licence",
+          "type": "string",
+          "default": "",
+          "usage": "licence to record (default: dataset.licence, else ODbL-1.0)"
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "default": "",
+          "usage": "region name to record (default: dataset.region, else the file name)"
+        },
+        {
+          "name": "source-url",
+          "type": "string",
+          "default": "",
+          "usage": "URL of the .osm.pbf extract (default: dataset.sourceUrl)"
+        },
+        {
+          "name": "synthetic",
+          "type": "bool",
+          "default": "false",
+          "usage": "import the bundled synthetic dataset, offline"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath data validate",
+      "usage": "starpath data validate <version>",
+      "short": "Check a stored dataset version against its checksum and read it again",
+      "long": "Check that the stored file of a dataset version still has the SHA-256 recorded at import,\nthen read it again as a PBF file. Exits 1 with DATASET_CHECKSUM_MISMATCH when the file\nchanged, DATASET_INVALID when it no longer reads, and DATASET_NOT_FOUND for an unknown version.",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath data versions",
+      "usage": "starpath data versions",
+      "short": "List the imported dataset versions, newest first",
       "flags": [],
       "runnable": true
     },

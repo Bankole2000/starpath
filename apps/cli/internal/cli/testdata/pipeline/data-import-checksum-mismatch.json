@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "DATASET_CHECKSUM_MISMATCH",
+    "details": {
+      "actual": "a007ba8c0d27d9c45bb0583bbfdc45b8ab1419973365d7ffecc25bf06c16ad8c",
+      "algorithm": "sha256",
+      "expected": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "hint": "Download it again, or check that the checksum URL belongs to the same extract.",
+    "message": "The dataset does not match its published checksum."
+  }
+}

@@ -4,6 +4,10 @@ Commands
   starpath                      Run and operate a Starpath geospatial deployment
   starpath completion           Print the shell completion script
   starpath config validate      Check starpath.yaml against its schema; list every problem with its path (exit 2)
+  starpath data                 Import and inspect dataset versions
+  starpath data import          Download, verify and validate an OSM extract and record it as a dataset version
+  starpath data validate        Check a stored dataset version against its checksum and read it again
+  starpath data versions        List the imported dataset versions, newest first
   starpath docs                 Print the documentation of every command (use --json for tools and agents)
   starpath doctor               Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix
   starpath down                 Stop the deployment; its data is kept unless --volumes is given and confirmed

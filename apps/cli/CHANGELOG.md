@@ -15,6 +15,8 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `starpath logs <service> [--follow] [--since] [--tail]`: a service's logs; the pipeline's JSON log lines, with request IDs, are kept in `logs/pipeline.log` in the deployment folder. With `--json` the lines are one document (`logs.v1.json`).
 - `starpath down [--volumes --yes]`: stops the deployment and keeps its volumes; deleting them asks for the deployment's name, or needs `--yes` when it can't ask (`down-result.v1.json`).
 - Pipeline jobs run as the host user on Linux and macOS, so they can read the deployment's 0600 secrets and write its data folder.
+- `starpath data import [--synthetic] [--source-url] [--checksum-url] [--region] [--licence] [--if-absent]`: imports the dataset configured in `starpath.yaml` (flags override it), or the synthetic town offline, through the pipeline. Progress goes to stderr; the result is the new dataset version (`dataset-version.v1.json`), or a summary with its ID, region, size, counts and bounding box.
+- `starpath data versions` (`dataset-version-list.v1.json`) and `starpath data validate <version>` (`dataset-check.v1.json`; exit 1 with `DATASET_CHECKSUM_MISMATCH` when the stored file changed).
 ### Changed
 ### Fixed
 ### Removed

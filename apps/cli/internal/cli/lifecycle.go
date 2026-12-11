@@ -39,6 +39,7 @@ const (
 // deployment is the local deployment the commands act on: the folder of starpath.yaml.
 type deployment struct {
 	name    string
+	config  gen.Config
 	project *compose.Project
 }
 
@@ -63,6 +64,7 @@ func (a *App) loadDeployment() (*deployment, error) {
 	}
 	return &deployment{
 		name:    loaded.Config.Deployment.Name,
+		config:  loaded.Config,
 		project: &compose.Project{Dir: dir, Exec: ex},
 	}, nil
 }

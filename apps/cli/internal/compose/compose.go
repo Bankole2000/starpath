@@ -217,6 +217,9 @@ type JobOptions struct {
 	// must report them as they are).
 	NoDeps    bool
 	RequestID string
+	// Logs also receives the pipeline's JSON log lines as they arrive (progress); nil
+	// keeps them only in the log file.
+	Logs io.Writer
 }
 
 // Job is a finished pipeline command: its one JSON document and its exit code.
@@ -255,7 +258,7 @@ func (p *Project) RunPipeline(ctx context.Context, opts JobOptions, args ...stri
 
 	var stdout bytes.Buffer
 	tail := &tailBuffer{max: 8 << 10}
-	err = p.Exec.Run(ctx, &stdout, &jsonLinesOnly{log: logFile, rest: tail}, "docker", p.base(runArgs...)...)
+	err = p.Exec.Run(ctx, &stdout, &jsonLinesOnly{log: logFile, also: opts.Logs, rest: tail}, "docker", p.base(runArgs...)...)
 	var ee *ExitError
 	switch {
 	case err == nil:
@@ -285,6 +288,7 @@ func hostUser() string {
 // (Compose's own messages, a crash) to rest.
 type jsonLinesOnly struct {
 	log     io.Writer
+	also    io.Writer // optional copy of the JSON lines
 	rest    io.Writer
 	partial []byte
 }
@@ -300,6 +304,9 @@ func (w *jsonLinesOnly) Write(p []byte) (int, error) {
 		if bytes.HasPrefix(bytes.TrimSpace(line), []byte("{")) {
 			if _, err := w.log.Write(line); err != nil {
 				return len(p), err
+			}
+			if w.also != nil {
+				_, _ = w.also.Write(line)
 			}
 		}
 		_, _ = w.rest.Write(line)
