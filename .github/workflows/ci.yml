@@ -249,6 +249,9 @@ jobs:
             exit 0
           fi
           docker compose -f infra/compose/compose.yaml --env-file infra/compose/.env.example config --quiet
+      # Catches a base image or PostGIS package pin that no longer resolves.
+      - name: Build the PostGIS image
+        run: docker build -t starpath-postgis:ci infra/compose/images/postgis
       - name: Validate the development services
         run: docker compose -f docker-compose.yml config --quiet
 

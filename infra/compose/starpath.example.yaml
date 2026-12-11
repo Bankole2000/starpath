@@ -1,0 +1,33 @@
+# A deployment's configuration. `starpath init` writes starpath.yaml from this example; the
+# schema is packages/contracts/schemas/config.v1.json, and `starpath config validate`
+# checks it. Secrets never go here: they are generated into secrets/ beside this file.
+
+deployment:
+  # Lower case letters, digits and hyphens; also the Compose project name.
+  name: starpath
+  # Dataset sources and built artifacts (relative to this file, or absolute). Plan for
+  # several GB per regional extract and its built artifacts.
+  dataDir: ./data
+
+network:
+  # Host address that published ports bind to (none in M1; the gateway from M2).
+  bindAddress: 127.0.0.1
+
+# Images are pinned by the bundle (compose.yaml). Override only to test another version.
+# postgres:
+#   image: starpath-postgis:<version>
+# redis:
+#   image: redis:8.8.6-alpine
+
+dataset:
+  # The regional OpenStreetMap extract `starpath data import` downloads. Development and
+  # tests use the bundled synthetic dataset instead (`starpath data import --synthetic`).
+  # Nigeria is the first deployment's region (docs/PRD.md, Open decisions); the mirror is
+  # still an open decision there, so check it before the first real import.
+  region: nigeria
+  sourceUrl: https://download.geofabrik.de/africa/nigeria-latest.osm.pbf
+  checksumUrl: https://download.geofabrik.de/africa/nigeria-latest.osm.pbf.md5
+  licence: ODbL-1.0
+
+logging:
+  level: info
