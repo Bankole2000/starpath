@@ -1,0 +1,4 @@
+[
+  { "description": "volumesRemoved missing", "expectPaths": [""], "document": { "deployment": "starpath" } },
+  { "description": "unknown property", "expectPaths": [""], "document": { "deployment": "starpath", "volumesRemoved": true, "extra": 1 } }
+]

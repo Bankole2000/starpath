@@ -12,6 +12,7 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `pipeline data import`: downloads an OSM extract (resuming an interrupted download), verifies it against its published SHA-256 or MD5 checksum, validates it as PBF (counts and bounding box) and records it as an immutable dataset version stored at `sources/<id>.osm.pbf` (`dataset-version.v1.json`). `--synthetic` imports Synthville offline; `--if-absent` prints an existing version instead of failing. A failed import leaves no version and no file.
 - `pipeline data versions` (`dataset-version-list.v1.json`) and `pipeline data validate <id>` (`dataset-check.v1.json`), which checks a stored file against its recorded checksum and reads it again.
 - PBF files are read in a child process, so a malformed file fails with `DATASET_INVALID` instead of crashing the pipeline.
+- `STARPATH_REQUEST_ID`: when the CLI passes one, every log line of the command carries it as `request_id`.
 ### Changed
 ### Fixed
 ### Removed

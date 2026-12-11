@@ -221,6 +221,16 @@ const DoctorReportChecksElemStatusOk DoctorReportChecksElemStatus = "ok"
 const DoctorReportChecksElemStatusSkipped DoctorReportChecksElemStatus = "skipped"
 const DoctorReportChecksElemStatusWarning DoctorReportChecksElemStatus = "warning"
 
+// Output of `starpath down --json`: the services were stopped and removed; volumes
+// are kept unless volumesRemoved is true.
+type DownResult struct {
+	// Deployment corresponds to the JSON schema field "deployment".
+	Deployment string `json:"deployment" yaml:"deployment"`
+
+	// VolumesRemoved corresponds to the JSON schema field "volumesRemoved".
+	VolumesRemoved bool `json:"volumesRemoved" yaml:"volumesRemoved"`
+}
+
 // The error body every Starpath interface returns (docs/TECHNICAL.md, Error
 // handling). Codes are listed in errors.md and never change meaning.
 type ErrorBody struct {
@@ -289,6 +299,19 @@ type InitResultFilesElemAction string
 const InitResultFilesElemActionCreated InitResultFilesElemAction = "created"
 const InitResultFilesElemActionKept InitResultFilesElemAction = "kept"
 const InitResultFilesElemActionOverwritten InitResultFilesElemAction = "overwritten"
+
+// Output of `starpath logs <service> --json` (without --follow): the service's
+// recent log lines. Structured (JSON) lines are passed through as objects; other
+// lines are wrapped as { "text": "…" }.
+type Logs struct {
+	// Lines corresponds to the JSON schema field "lines".
+	Lines []LogsLinesElem `json:"lines" yaml:"lines"`
+
+	// Service corresponds to the JSON schema field "service".
+	Service string `json:"service" yaml:"service"`
+}
+
+type LogsLinesElem map[string]interface{}
 
 // Output of `pipeline migrate up --json` (docs/ROADMAP.md, M1 wave contract): the
 // migrations this run applied (empty when the schema was already current) and the

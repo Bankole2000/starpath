@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/logs.v1.json",
+  "title": "Logs",
+  "description": "Output of `starpath logs <service> --json` (without --follow): the service's recent log lines. Structured (JSON) lines are passed through as objects; other lines are wrapped as { \"text\": \"…\" }.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["service", "lines"],
+  "properties": {
+    "service": { "type": "string", "minLength": 1 },
+    "lines": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}

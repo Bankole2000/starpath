@@ -67,8 +67,12 @@
         "config",
         "docs",
         "doctor",
+        "down",
         "help",
         "init",
+        "logs",
+        "status",
+        "up",
         "version"
       ]
     },
@@ -119,6 +123,27 @@
       "runnable": true
     },
     {
+      "path": "starpath down",
+      "usage": "starpath down [flags]",
+      "short": "Stop the deployment; its data is kept unless --volumes is given and confirmed",
+      "long": "Stop and remove the deployment's containers. The database and Redis volumes are kept.\n--volumes also deletes them, with every imported dataset version record: it asks for\nconfirmation, or needs --yes when it can't ask (--non-interactive, --json, no terminal).\nThe data folder (dataset files) is never deleted.",
+      "flags": [
+        {
+          "name": "volumes",
+          "type": "bool",
+          "default": "false",
+          "usage": "also delete the database and Redis volumes"
+        },
+        {
+          "name": "yes",
+          "type": "bool",
+          "default": "false",
+          "usage": "confirm --volumes without asking"
+        }
+      ],
+      "runnable": true
+    },
+    {
       "path": "starpath help",
       "usage": "starpath help [command]",
       "short": "Help about any command",
@@ -149,6 +174,56 @@
           "type": "string",
           "default": "starpath",
           "usage": "deployment name (lower case letters, digits and hyphens)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath logs",
+      "usage": "starpath logs <service> [flags]",
+      "short": "Show a service's structured logs (postgres, redis or pipeline)",
+      "long": "Show a service's logs. The pipeline's JSON log lines are kept in logs/pipeline.log in the\ndeployment folder, since its jobs' containers are removed when they finish.\n--since takes a duration (10m) or a timestamp (2026-12-11T09:30:00Z). With --json (not with\n--follow) the lines are one document; JSON lines are kept as objects.",
+      "flags": [
+        {
+          "name": "follow",
+          "shorthand": "f",
+          "type": "bool",
+          "default": "false",
+          "usage": "keep printing new lines until interrupted"
+        },
+        {
+          "name": "since",
+          "type": "string",
+          "default": "",
+          "usage": "only lines newer than this duration or timestamp"
+        },
+        {
+          "name": "tail",
+          "type": "int",
+          "default": "0",
+          "usage": "only the last N lines (0: all)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath status",
+      "usage": "starpath status",
+      "short": "Show each service's state, health, version and checks; exit 4 when anything is unhealthy",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath up",
+      "usage": "starpath up [flags]",
+      "short": "Start the deployment, apply migrations and wait until every service is healthy",
+      "long": "Start PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\nand wait until every health check passes. Prints the deployment's status.\nWith --wait (the default) it stops at the first service that doesn't become healthy and shows\nits last log lines. --timeout bounds the wait (default STARPATH_UP_TIMEOUT or 10m0s).",
+      "flags": [
+        {
+          "name": "wait",
+          "type": "bool",
+          "default": "true",
+          "usage": "wait for every service's health check to pass"
         }
       ],
       "runnable": true

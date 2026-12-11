@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Bankole2000/starpath/apps/cli/internal/compose"
 	"github.com/Bankole2000/starpath/apps/cli/internal/doctor"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/errs"
@@ -29,6 +30,8 @@ type Env struct {
 	Build     BuildInfo
 	// Runner runs external commands (docker); nil means the host. Tests use a fake.
 	Runner doctor.Runner
+	// Exec runs docker compose for up, status, logs and down; nil means the host.
+	Exec compose.Exec
 }
 
 // Globals are the flags every command takes (docs/DESIGN.md, Output conventions).
@@ -146,6 +149,10 @@ func newRoot(app *App) *cobra.Command {
 		newInitCmd(app),
 		newConfigCmd(app),
 		newDoctorCmd(app),
+		newUpCmd(app),
+		newStatusCmd(app),
+		newLogsCmd(app),
+		newDownCmd(app),
 		newVersionCmd(app),
 		newCompletionCmd(app),
 		newDocsCmd(app),

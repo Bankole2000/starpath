@@ -1,0 +1,7 @@
+{
+  "service": "pipeline",
+  "lines": [
+    { "time": "2026-12-11T09:30:00Z", "level": "INFO", "msg": "applying migrations", "service": "pipeline", "version": "1.0.0", "request_id": "req_3f2a9c0d1e4b" },
+    { "text": "2026-12-11 09:30:01.000 UTC [1] LOG:  database system is ready to accept connections" }
+  ]
+}

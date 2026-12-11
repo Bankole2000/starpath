@@ -256,9 +256,32 @@ jobs:
       - name: Validate the development services
         run: docker compose -f docker-compose.yml config --quiet
 
+  # The starpath command against real Docker (TC-003..TC-006): init, up, status, logs, down
+  # with the pipeline image built from this commit. Linux only (TESTING.md, Docker-dependent
+  # tests run on Linux).
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - name: Build the pipeline image
+        run: docker build -f apps/pipeline/Dockerfile -t starpath-pipeline:e2e .
+      - name: Deployment lifecycle
+        working-directory: apps/cli
+        env:
+          STARPATH_E2E: '1'
+          STARPATH_E2E_PIPELINE_IMAGE: starpath-pipeline:e2e
+        run: go test -count=1 -v -timeout 25m ./internal/e2e/
+
   ci-ok:
     if: always()
-    needs: [changes, repo, cli, pipeline, packages, infra]
+    needs: [changes, repo, cli, pipeline, packages, infra, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

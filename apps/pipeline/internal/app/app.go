@@ -41,6 +41,7 @@ type runner struct {
 	redactor *corelog.Redactor
 	log      *slog.Logger
 	wrote    bool
+	ctx      context.Context // carries the request ID into every log line, the last one too
 }
 
 // Run executes the command line and returns the process exit code.
@@ -51,6 +52,11 @@ func Run(ctx context.Context, env Env) int {
 	r := &runner{env: env, redactor: &corelog.Redactor{}}
 	r.log = corelog.New(env.Stderr, corelog.Options{Service: ServiceName, Version: env.Version, Redactor: r.redactor, CoordinateDecimals: -1})
 
+	// The CLI passes its request ID, so one operation's log lines can be found together.
+	if id := env.Getenv("STARPATH_REQUEST_ID"); id != "" {
+		ctx = corelog.WithRequestID(ctx, id)
+	}
+	r.ctx = ctx
 	root := r.commands()
 	root.SetArgs(env.Args)
 	root.SetOut(env.Stderr) // help and usage are diagnostics; stdout is for the one document
@@ -183,7 +189,7 @@ func (r *runner) fail(err error) int {
 	if e.Cause != nil {
 		attrs = append(attrs, "cause", r.redactor.Scrub(e.Cause.Error()))
 	}
-	r.log.Error(e.Message, attrs...)
+	r.log.ErrorContext(r.ctx, e.Message, attrs...)
 	if !r.wrote {
 		_ = r.result(errs.Body(e))
 	}
