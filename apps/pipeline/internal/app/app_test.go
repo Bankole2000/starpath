@@ -278,3 +278,20 @@ func freshDatabase(t *testing.T, adminURL string) string {
 	u.Path = "/" + name
 	return u.String()
 }
+
+func TestLogLinesCarryTheCallersRequestID(t *testing.T) {
+	r := pipeline(t, map[string]string{
+		"STARPATH_DATABASE_URL": "postgres://starpath@127.0.0.1:1/starpath?sslmode=disable&connect_timeout=1",
+		"STARPATH_REDIS_URL":    "redis://127.0.0.1:1/0",
+		"STARPATH_REQUEST_ID":   "req_0123456789ab",
+	}, "migrate", "up")
+	if r.code == 0 {
+		t.Fatal("migrate up without a database should fail")
+	}
+	lines := strings.Split(strings.TrimSpace(r.stderr), "\n")
+	for _, l := range lines {
+		if !strings.Contains(l, `"request_id":"req_0123456789ab"`) {
+			t.Fatalf("a log line without the request ID: %s", l)
+		}
+	}
+}

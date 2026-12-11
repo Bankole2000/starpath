@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/down-result.v1.json",
+  "title": "DownResult",
+  "description": "Output of `starpath down --json`: the services were stopped and removed; volumes are kept unless volumesRemoved is true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deployment", "volumesRemoved"],
+  "properties": {
+    "deployment": { "type": "string", "minLength": 1 },
+    "volumesRemoved": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,4 @@
+[
+  { "description": "service missing", "expectPaths": [""], "document": { "lines": [] } },
+  { "description": "a line that is a bare string", "expectPaths": ["/lines/0"], "document": { "service": "redis", "lines": ["ready"] } }
+]

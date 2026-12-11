@@ -6,8 +6,12 @@ Commands
   starpath config validate      Check starpath.yaml against its schema; list every problem with its path (exit 2)
   starpath docs                 Print the documentation of every command (use --json for tools and agents)
   starpath doctor               Check Docker, Compose, ports, disk, memory and the configuration; each problem with a fix
+  starpath down                 Stop the deployment; its data is kept unless --volumes is given and confirmed
   starpath help                 Help about any command
   starpath init                 Create a deployment: starpath.yaml, the Compose bundle and generated secrets
+  starpath logs                 Show a service's structured logs (postgres, redis or pipeline)
+  starpath status               Show each service's state, health, version and checks; exit 4 when anything is unhealthy
+  starpath up                   Start the deployment, apply migrations and wait until every service is healthy
   starpath version              Print the starpath version
 
 Global flags

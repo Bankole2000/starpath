@@ -10,6 +10,11 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `starpath init [--name] [--dir] [--force]`: writes a deployment folder (`starpath.yaml`, `compose.yaml` and the PostGIS image it builds, `.env`, generated passwords in `secrets/` with mode 0600, and the data folder). It refuses to overwrite a deployment without `--force`, and never replaces existing secrets. `--dry-run` shows the files without writing them.
 - `starpath config validate`: checks `starpath.yaml` against its schema and lists every problem with its path and source (exit 2).
 - `starpath doctor`: checks Docker, Docker Compose v2, the ports the bundle publishes, free disk for the data folder and Docker's memory (minimums `STARPATH_DOCTOR_MIN_DISK_GB`, default 10, and `STARPATH_DOCTOR_MIN_MEMORY_GB`, default 4) and the configuration, each problem with a fix. Exit 3 for Docker or Compose problems, 1 for others.
+- `starpath up [--wait]`: starts PostGIS and Redis with Docker Compose, waits for their health checks, applies database migrations with the pipeline and prints the deployment's status. When a service doesn't become healthy it names it and shows its last log lines (exit 4). `--timeout` bounds the wait (default `STARPATH_UP_TIMEOUT`, 10m).
+- `starpath status`: each service's state, health, version and checks, including the pipeline's own checks of PostGIS, Redis and the data folder (`status.v1.json`); exit 4 when anything is unhealthy.
+- `starpath logs <service> [--follow] [--since] [--tail]`: a service's logs; the pipeline's JSON log lines, with request IDs, are kept in `logs/pipeline.log` in the deployment folder. With `--json` the lines are one document (`logs.v1.json`).
+- `starpath down [--volumes --yes]`: stops the deployment and keeps its volumes; deleting them asks for the deployment's name, or needs `--yes` when it can't ask (`down-result.v1.json`).
+- Pipeline jobs run as the host user on Linux and macOS, so they can read the deployment's 0600 secrets and write its data folder.
 ### Changed
 ### Fixed
 ### Removed
