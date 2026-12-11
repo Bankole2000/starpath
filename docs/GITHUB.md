@@ -1,13 +1,14 @@
 # GitHub Management Specification
 
-Status: Draft | Owner: @Bankole2000 | Version: 0.1 | Last updated: 2026-12-10
+Status: Draft | Owner: @Bankole2000 | Version: 0.1.1 | Last updated: 2026-12-11
 
 ## Configuration
 - Repository: Bankole2000/starpath
-- Project: {{owner, project number or ID}}
+- Project: Bankole2000 #10
 - Default branch: main
 - Branch protection: a ruleset on the default branch that blocks deletion and force-pushes and requires pull requests with 0 approvals (solo owner). Once CI runs on pull requests, also require the `ci-ok` status check (it summarizes the per-app CI jobs, which are skipped when their app is unchanged), and once the risk gate has run on a pull request, the `risk-gate` status (see [Merging and the risk gate](#merging-and-the-risk-gate)). Require only these two. Teams also require review from code owners (`.github/CODEOWNERS`). Use least-privilege credentials. Never store tokens in this file.
 - `bash scripts/setup-github.sh --all --apps <app1,app2,…> --approvals <n> --project <number>` links the Project and creates its custom fields, the labels, the milestones from ROADMAP.md and the ruleset, and removes GitHub's unused default labels (`--dry-run` first shows what would change). Without a Project, leave out `--project` to get the label fallback, or use `--project-from <number>` to copy a template Project that already has the fields, Status options and views (the owner keeps one, "MVP project template"; its README lists what it holds). The script adds missing Status options (In Review, Blocked) itself while a Project has no items. `--all` also sets the repository to allow auto-merge and delete head branches after merge, and lists GitHub milestones that ROADMAP.md no longer has. Re-run it with `--required-check ci-ok,risk-gate` once both have run on a pull request. App labels come from `--apps`, or from the folders in `apps/` once they exist. In the ruleset UI the check is under Settings → Rules → Rulesets → the ruleset → "Require status checks to pass" → "Add checks" → `ci-ok`.
+- Actions policy: GitHub blocks `pull_request_target` on public repositories by default, which makes the risk gate fail at startup ("startup_failure"). The owner allows it with a repository Actions policy (Settings → Actions → Policies) whose "Restrict events" rule lists every event the workflows use: `pull_request`, `pull_request_target`, `push`, `schedule` and `workflow_dispatch`. The risk gate is safe to allow: it never checks out or runs the pull request's code.
 
 ## Project fields
 | Field | Values | New issue default |
