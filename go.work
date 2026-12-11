@@ -4,4 +4,7 @@
 // older local toolchains download it automatically (GOTOOLCHAIN=auto).
 go 1.27.5
 
-use ./packages/contracts
+use (
+	./packages/contracts
+	./packages/core
+)

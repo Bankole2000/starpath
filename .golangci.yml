@@ -17,9 +17,8 @@ linters:
     - noctx         # HTTP requests and commands carry a context (timeouts, cancellation)
     - unconvert
     - unparam
-  settings:
-    misspell:
-      locale: US
+  # misspell runs without a locale: Starpath's documents and contracts use British
+  # spellings (e.g. "licence"), and US-only spellings would flag them.
   exclusions:
     generated: strict   # files marked "Code generated … DO NOT EDIT." are not linted
     rules:
