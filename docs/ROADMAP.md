@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Status: Approved | Owner: @Bankole2000 | Version: 1.0.1 | Last updated: 2026-12-10
+Status: Approved | Owner: @Bankole2000 | Version: 1.0.2 | Last updated: 2026-12-11
 References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
 
 ## Milestones
@@ -28,14 +28,14 @@ Managing milestones: a milestone is the set of journeys in its Journeys column. 
 
 ### M1 foundation checklist
 The template's foundation (M0) items, as they apply to Starpath's M1. Apps not needed in M1 (gateway, mcp, tracking, console) are created in the milestone that first needs them, not as empty skeletons.
-- [ ] Go workspace and toolchain versions pinned (ADR-001, ADR-003); `apps/cli`, `apps/pipeline`, `packages/contracts`, `packages/core` and `infra/` created from `templates/`.
-- [ ] The pipeline answers a health check that includes PostGIS and Redis, with request IDs in logs and the standard error body (TECHNICAL.md, Error handling).
-- [ ] Local defaults (TECHNICAL.md, Local development): uncommon ports, `127.0.0.1`, trust-auth PostGIS in `docker-compose.yml` (from `docker-compose.yml.example`), a gitignored `docker-compose.override.yml`.
-- [ ] Each app's `.env.example` documents every variable; `starpath.example.yaml` documents every configuration setting.
-- [ ] CORS: N/A in M1 (no HTTP API yet); added with the gateway in M2.
-- [ ] Generated contracts (JSON Schemas for CLI output and errors, Go types) are committed, with checks that fail when they are out of date. Generators write their own output files.
-- [ ] API client collection: N/A in M1 (no HTTP API); added with the gateway in M2.
-- [ ] CI runs per app with path filters and one required `ci-ok` check; Dependabot configured.
+- [x] Go workspace and toolchain versions pinned (ADR-001, ADR-003); `apps/cli`, `apps/pipeline`, `packages/contracts`, `packages/core` and `infra/` created from `templates/`.
+- [x] The pipeline answers a health check that includes PostGIS and Redis, with request IDs in logs and the standard error body (TECHNICAL.md, Error handling).
+- [x] Local defaults (TECHNICAL.md, Local development): uncommon ports, `127.0.0.1`, trust-auth PostGIS in `docker-compose.yml` (from `docker-compose.yml.example`), a gitignored `docker-compose.override.yml`.
+- [x] Each app's `.env.example` documents every variable; `starpath.example.yaml` documents every configuration setting.
+- [x] CORS: N/A in M1 (no HTTP API yet); added with the gateway in M2.
+- [x] Generated contracts (JSON Schemas for CLI output and errors, Go types) are committed, with checks that fail when they are out of date. Generators write their own output files.
+- [x] API client collection: N/A in M1 (no HTTP API); added with the gateway in M2.
+- [x] CI runs per app with path filters and one required `ci-ok` check; Dependabot configured.
 - [ ] TC-000: on a fresh clone, every README step and command works and `starpath status` shows every service healthy. No browser check is needed in M1 (no web client).
 
 ### M1 wave contract

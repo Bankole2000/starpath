@@ -62,9 +62,17 @@ tasks:
       - cmd: test -z "$(git status --porcelain --untracked-files=all)" || (git status --short && echo "Generated files are out of date or missing; run task generate and commit them." && exit 1)
 
   smoke:
-    desc: End-to-end smoke tests of a local deployment (added by TASK-013)
+    desc: "Smoke-test a local deployment end to end (TC-011; needs Docker): builds bin/starpath and the pipeline image, then init, doctor, up, data import --synthetic, status, down, up, data versions, down"
+    env:
+      STARPATH_SMOKE_BIN: '{{.ROOT_DIR}}/bin/starpath{{exeExt}}'
+      # The smoke suite imports only the synthetic dataset (a few KB), so doctor's free-disk
+      # minimum, sized for regional extracts (default 10 GB), is 1 GB unless already set.
+      STARPATH_DOCTOR_MIN_DISK_GB: '{{.STARPATH_DOCTOR_MIN_DISK_GB | default "1"}}'
     cmds:
-      - echo "No smoke tests yet; TASK-013 adds them."
+      # The image a locally built CLI (version "dev") runs, as in the README's Quick start.
+      - docker build -f apps/pipeline/Dockerfile -t ghcr.io/bankole2000/starpath-pipeline:dev .
+      - cd apps/cli && go build -o ../../bin/ ./cmd/starpath
+      - cd apps/cli && go test -count=1 -v -timeout 30m ./internal/smoke/
 
   each-module:
     internal: true
