@@ -106,6 +106,26 @@ type ConfigValidation struct {
 	Valid bool `json:"valid" yaml:"valid"`
 }
 
+// Output of `pipeline data validate <id>` (API-005): the stored file checked again
+// against its recorded checksum, then read again as a PBF file.
+type DatasetCheck struct {
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id" yaml:"id"`
+
+	// True when the stored file matches its recorded SHA-256 and reads as a valid,
+	// non-empty PBF file.
+	Ok bool `json:"ok" yaml:"ok"`
+
+	// The SHA-256 of the stored file as it is now.
+	Sha256 string `json:"sha256" yaml:"sha256"`
+
+	// SizeBytes corresponds to the JSON schema field "sizeBytes".
+	SizeBytes int `json:"sizeBytes" yaml:"sizeBytes"`
+
+	// Validation corresponds to the JSON schema field "validation".
+	Validation DatasetValidation `json:"validation" yaml:"validation"`
+}
+
 type DatasetProblem struct {
 	// Code corresponds to the JSON schema field "code".
 	Code string `json:"code" yaml:"code"`
@@ -161,6 +181,12 @@ type DatasetVersion struct {
 
 	// Validation corresponds to the JSON schema field "validation".
 	Validation DatasetValidation `json:"validation" yaml:"validation"`
+}
+
+// Output of `pipeline data versions` (API-004): every imported dataset version.
+type DatasetVersionList struct {
+	// Newest import first.
+	Versions []DatasetVersion `json:"versions" yaml:"versions"`
 }
 
 type DoctorCheck struct {

@@ -1,6 +1,6 @@
-// Package app is the pipeline worker's command line: `pipeline migrate up` and
-// `pipeline health` (docs/ROADMAP.md, M1 wave contract). Every command prints exactly one
-// JSON document on stdout, its result or the error body, and logs JSON on stderr.
+// Package app is the pipeline worker's command line: `pipeline migrate up`, `health` and
+// `data import|versions|validate` (docs/ROADMAP.md, M1 wave contract). Every command prints
+// exactly one JSON document on stdout, its result or the error body, and logs JSON on stderr.
 package app
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Bankole2000/starpath/apps/pipeline/internal/dataset"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 	"github.com/Bankole2000/starpath/packages/core/health"
@@ -29,6 +30,9 @@ type Env struct {
 	Stderr  io.Writer
 	Getenv  func(string) string
 	Version string
+	// Inspect reads PBF files; nil runs this executable's `data inspect` in a child process
+	// (dataset.Isolated). Tests set dataset.Inspect.
+	Inspect dataset.Inspector
 }
 
 type runner struct {
@@ -77,7 +81,10 @@ func (r *runner) commands() *cobra.Command {
 	}
 	// Output is always JSON; --json is accepted so callers can say so explicitly.
 	root.PersistentFlags().Bool("json", true, "print the result as one JSON document (always on)")
-	root.PersistentPreRunE = func(*cobra.Command, []string) error {
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		if cmd.Annotations[annotationNoSettings] == "true" {
+			return nil
+		}
 		s, err := LoadSettings(r.env.Getenv)
 		r.redactor.Add(s.DatabasePassword, s.RedisPassword)
 		if err != nil {
@@ -100,7 +107,7 @@ func (r *runner) commands() *cobra.Command {
 		Short: "Check PostgreSQL, PostGIS, Redis and the data directory; exit 4 when any check fails",
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return r.health(cmd.Context()) },
-	})
+	}, r.dataCommands())
 	return root
 }
 

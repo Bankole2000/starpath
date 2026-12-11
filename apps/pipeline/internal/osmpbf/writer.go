@@ -64,10 +64,14 @@ type Data struct {
 	WritingProgram string
 }
 
-// Write writes d as a PBF file: one header blob and one data blob.
+// Write writes d as a PBF file: one header blob and one data blob. Data without nodes
+// (only useful as an "empty extract" test fixture) gets just a header, without a bbox.
 func Write(w io.Writer, d Data) error {
 	if len(d.Nodes) == 0 {
-		return errors.New("osmpbf: no nodes")
+		if len(d.Ways)+len(d.Relations) > 0 {
+			return errors.New("osmpbf: ways and relations need nodes")
+		}
+		return writeBlob(w, "OSMHeader", header(d))
 	}
 	if err := writeBlob(w, "OSMHeader", header(d)); err != nil {
 		return err
@@ -91,8 +95,10 @@ func header(d Data) []byte {
 	bbox = sint64Field(bbox, 4, coordinate(minLat)*100)
 
 	var b []byte // HeaderBlock
-	b = protowire.AppendTag(b, 1, protowire.BytesType)
-	b = protowire.AppendBytes(b, bbox)
+	if len(d.Nodes) > 0 {
+		b = protowire.AppendTag(b, 1, protowire.BytesType)
+		b = protowire.AppendBytes(b, bbox)
+	}
 	b = protowire.AppendTag(b, 4, protowire.BytesType)
 	b = protowire.AppendString(b, "OsmSchema-V0.6")
 	b = protowire.AppendTag(b, 4, protowire.BytesType)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
@@ -20,6 +21,15 @@ type Settings struct {
 	LogLevel         string
 	HealthTimeout    time.Duration // per check
 	MigrateTimeout   time.Duration
+
+	// Dataset defaults (starpath.yaml dataset.*); `data import` flags override them.
+	DatasetRegion      string
+	DatasetSourceURL   string
+	DatasetChecksumURL string
+	DatasetLicence     string
+	DownloadTimeout    time.Duration
+	DownloadRetries    int
+	ValidateTimeout    time.Duration
 }
 
 // Defaults of the named settings (AGENTS.md, Configurable TBDs).
@@ -27,6 +37,11 @@ const (
 	DefaultDataDir        = "./data"
 	DefaultHealthTimeout  = 2 * time.Second
 	DefaultMigrateTimeout = 5 * time.Minute
+	// DATASET_DOWNLOAD_TIMEOUT (docs/TECHNICAL.md, External integrations).
+	DefaultDownloadTimeout = 2 * time.Hour
+	DefaultDownloadRetries = 3
+	// Reading a large country extract takes minutes; a whole planet file longer.
+	DefaultValidateTimeout = 1 * time.Hour
 )
 
 // LoadSettings reads the settings. Passwords come from *_PASSWORD_FILE (Compose secrets);
@@ -38,6 +53,11 @@ func LoadSettings(getenv func(string) string) (Settings, error) {
 		RedisURL:    getenv("STARPATH_REDIS_URL"),
 		DataDir:     orDefault(getenv("STARPATH_DATA_DIR"), DefaultDataDir),
 		LogLevel:    orDefault(getenv("STARPATH_LOG_LEVEL"), "info"),
+
+		DatasetRegion:      getenv("STARPATH_DATASET_REGION"),
+		DatasetSourceURL:   getenv("STARPATH_DATASET_SOURCE_URL"),
+		DatasetChecksumURL: getenv("STARPATH_DATASET_CHECKSUM_URL"),
+		DatasetLicence:     getenv("STARPATH_DATASET_LICENCE"),
 	}
 	var problems []map[string]string
 	add := func(variable, message string) {
@@ -55,6 +75,21 @@ func LoadSettings(getenv func(string) string) (Settings, error) {
 	}
 	if s.MigrateTimeout, err = duration(getenv, "STARPATH_MIGRATE_TIMEOUT", DefaultMigrateTimeout); err != nil {
 		add("STARPATH_MIGRATE_TIMEOUT", err.Error())
+	}
+	if s.DownloadTimeout, err = duration(getenv, "STARPATH_DATASET_DOWNLOAD_TIMEOUT", DefaultDownloadTimeout); err != nil {
+		add("STARPATH_DATASET_DOWNLOAD_TIMEOUT", err.Error())
+	}
+	if s.ValidateTimeout, err = duration(getenv, "STARPATH_DATASET_VALIDATE_TIMEOUT", DefaultValidateTimeout); err != nil {
+		add("STARPATH_DATASET_VALIDATE_TIMEOUT", err.Error())
+	}
+	s.DownloadRetries = DefaultDownloadRetries
+	if v := getenv("STARPATH_DATASET_DOWNLOAD_RETRIES"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			add("STARPATH_DATASET_DOWNLOAD_RETRIES", "must be a whole number, 0 or more")
+		} else {
+			s.DownloadRetries = n
+		}
 	}
 	for _, p := range []struct {
 		variable string

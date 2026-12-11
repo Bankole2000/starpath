@@ -1,0 +1,5 @@
+{
+  "versions": [
+    { "id": "ds_3f2a9c0d1e4b", "region": "synthetic", "sourceUrl": "synthetic:synthville", "sha256": "3f2a9c0d1e4b5a6978877665544332211000ffeeddccbbaa9988776655443322", "sizeBytes": 1407, "licence": "CC0-1.0 (synthetic)", "bbox": [0.002, 0.002, 0.006, 0.006], "importedAt": "2026-12-11T09:30:00Z", "validation": { "ok": true, "nodes": 34, "ways": 14, "relations": 1, "problems": [] } }
+  ]
+}
