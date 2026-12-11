@@ -1,0 +1,8 @@
+[
+  { "description": "missing deployment", "expectPaths": [""], "document": {} },
+  { "description": "deployment name with upper case", "expectPaths": ["/deployment/name"], "document": { "deployment": { "name": "Lagos" } } },
+  { "description": "unknown setting (typo)", "expectPaths": ["/deployment"], "document": { "deployment": { "name": "a", "datadir": "x" } } },
+  { "description": "port out of range and wrong log level, both reported", "expectPaths": ["/logging/level", "/postgres/port"], "document": { "deployment": { "name": "a" }, "postgres": { "port": 70000 }, "logging": { "level": "verbose" } } },
+  { "description": "source URL is not http(s)", "expectPaths": ["/dataset/sourceUrl"], "document": { "deployment": { "name": "a" }, "dataset": { "sourceUrl": "ftp://example.com/x.pbf" } } },
+  { "description": "a secret in the configuration is not a known setting", "expectPaths": ["/postgres"], "document": { "deployment": { "name": "a" }, "postgres": { "password": "hunter2" } } }
+]

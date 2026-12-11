@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json",
+  "title": "Status",
+  "description": "Output of `starpath status --json` (docs/ROADMAP.md, M1 wave contract). `pipeline health` prints one entry of `services`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deployment", "healthy", "services"],
+  "properties": {
+    "deployment": {
+      "description": "The deployment's name from starpath.yaml.",
+      "type": "string",
+      "minLength": 1
+    },
+    "healthy": {
+      "description": "True when every service is running and healthy.",
+      "type": "boolean"
+    },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "service": {
+      "title": "ServiceStatus",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "state", "health", "checks"],
+      "properties": {
+        "name": {
+          "description": "Service name as in the Compose bundle, e.g. postgres, redis, pipeline.",
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "description": "Container state as Docker Compose reports it, or \"missing\" when the container doesn't exist.",
+          "type": "string",
+          "enum": ["created", "running", "restarting", "paused", "exited", "dead", "removing", "missing"]
+        },
+        "health": {
+          "description": "\"starting\" while health checks have not passed yet; \"unknown\" when the service has no health check.",
+          "type": "string",
+          "enum": ["healthy", "unhealthy", "starting", "unknown"]
+        },
+        "version": {
+          "description": "Version of the service or its image, when known.",
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/check" }
+        }
+      }
+    },
+    "check": {
+      "title": "HealthCheck",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "ok"],
+      "properties": {
+        "name": {
+          "description": "What was checked, e.g. postgres, postgis-extension, redis, data-dir.",
+          "type": "string",
+          "minLength": 1
+        },
+        "ok": { "type": "boolean" },
+        "detail": {
+          "description": "Why the check failed, or what it found. Never contains secrets.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

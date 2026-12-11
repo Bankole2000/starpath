@@ -1,0 +1,13 @@
+{
+  "deployment": { "name": "lagos-prod", "dataDir": "/srv/starpath/data" },
+  "network": { "bindAddress": "127.0.0.1" },
+  "postgres": { "image": "postgis/postgis:18-3.6", "port": 5432 },
+  "redis": { "image": "redis:8-alpine", "port": 6379 },
+  "dataset": {
+    "region": "nigeria",
+    "sourceUrl": "https://download.geofabrik.de/africa/nigeria-latest.osm.pbf",
+    "checksumUrl": "https://download.geofabrik.de/africa/nigeria-latest.osm.pbf.md5",
+    "licence": "ODbL-1.0"
+  },
+  "logging": { "level": "info" }
+}

@@ -1,0 +1,5 @@
+[
+  { "description": "code not UPPER_SNAKE_CASE", "expectPaths": ["/error/code"], "document": { "error": { "code": "configInvalid", "message": "x" } } },
+  { "description": "missing message", "expectPaths": ["/error"], "document": { "error": { "code": "INTERNAL" } } },
+  { "description": "not wrapped in error", "expectPaths": [""], "document": { "code": "INTERNAL", "message": "x" } }
+]

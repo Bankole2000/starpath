@@ -3,3 +3,5 @@
 // when it is created. The Go version is pinned here and in every go.mod (ADR-003);
 // older local toolchains download it automatically (GOTOOLCHAIN=auto).
 go 1.27.5
+
+use ./packages/contracts
