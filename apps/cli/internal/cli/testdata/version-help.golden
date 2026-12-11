@@ -1,0 +1,17 @@
+Print the starpath version
+
+Usage:
+  starpath version [flags]
+
+Flags:
+  -h, --help   help for version
+
+Global Flags:
+      --config string      path to starpath.yaml (default: ./starpath.yaml)
+      --dry-run            show what would change without changing anything (where meaningful)
+      --json               print the result as one JSON document on stdout
+      --non-interactive    never prompt; fail instead when input is needed
+      --profile string     remote deployment profile (from M2)
+  -q, --quiet              print only results, warnings and errors
+      --timeout duration   stop after this long, e.g. 30s or 5m (0: the command's own limit)
+  -v, --verbose            print more detail on stderr
