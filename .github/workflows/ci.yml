@@ -279,9 +279,28 @@ jobs:
           STARPATH_E2E_PIPELINE_IMAGE: starpath-pipeline:e2e
         run: go test -count=1 -v -timeout 25m ./internal/e2e/
 
+  # TC-011: `task smoke` with no AI provider configured (no such secret or variable exists)
+  # and no network beyond Docker's image pulls and Go's module downloads for the build.
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.55.0
+      - name: Smoke suite
+        run: task smoke
+
   ci-ok:
     if: always()
-    needs: [changes, repo, cli, pipeline, packages, infra, e2e]
+    needs: [changes, repo, cli, pipeline, packages, infra, e2e, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

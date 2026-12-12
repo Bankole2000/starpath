@@ -77,6 +77,24 @@ Documents drafted or changed by an agent are reviewed by a human with `tools/doc
 5. The editor agent in `scripts/agent swarm` applies open reviews (or ask an agent to). It edits the documents, records a resolution for each entry (see AGENTS.md, "Applying doc reviews") and opens a pull request, which you review and merge: document changes are high risk.
 6. Repeat until the verdict is Approved. A verdict of Approved with changes counts as approval once the agent has applied every requested change as written; the agent then sets Status to Approved.
 
+## Quick start
+From a fresh clone to a healthy local deployment with the synthetic dataset (TC-000). Prerequisites, explanations and the Windows variants are in [docs/runbooks/setup.md](docs/runbooks/setup.md); problems in [docs/runbooks/troubleshooting.md](docs/runbooks/troubleshooting.md).
+
+```sh
+git clone https://github.com/Bankole2000/starpath.git && cd starpath
+task check                                              # every Go check CI runs
+cd apps/cli && go build -o ../../bin/ ./cmd/starpath && cd ../..
+docker build -f apps/pipeline/Dockerfile -t ghcr.io/bankole2000/starpath-pipeline:dev .
+bin/starpath init --dir ../starpath-local --name local
+cd ../starpath-local
+../starpath/bin/starpath doctor
+../starpath/bin/starpath up
+../starpath/bin/starpath data import --synthetic
+../starpath/bin/starpath status                         # every service healthy
+```
+
+`task smoke` runs the same steps automatically in a temporary folder (TC-011).
+
 ## Local development
 - Prerequisites:
   - Docker Engine with Compose v2.
