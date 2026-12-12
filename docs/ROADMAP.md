@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Status: Approved | Owner: @Bankole2000 | Version: 1.0.2 | Last updated: 2026-12-11
+Status: Approved | Owner: @Bankole2000 | Version: 1.0.3 | Last updated: 2026-12-13
 References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
 
 ## Milestones
@@ -36,7 +36,7 @@ The template's foundation (M0) items, as they apply to Starpath's M1. Apps not n
 - [x] Generated contracts (JSON Schemas for CLI output and errors, Go types) are committed, with checks that fail when they are out of date. Generators write their own output files.
 - [x] API client collection: N/A in M1 (no HTTP API); added with the gateway in M2.
 - [x] CI runs per app with path filters and one required `ci-ok` check; Dependabot configured.
-- [ ] TC-000: on a fresh clone, every README step and command works and `starpath status` shows every service healthy. No browser check is needed in M1 (no web client).
+- [x] TC-000: on a fresh clone, every README step and command works and `starpath status` shows every service healthy. No browser check is needed in M1 (no web client).
 
 ### M1 wave contract
 Interfaces the M1 tasks share, so tasks in one wave can run in parallel. Changing one needs the owner's agreement.
