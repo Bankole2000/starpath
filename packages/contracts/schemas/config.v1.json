@@ -2,15 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json",
   "title": "Config",
-  "description": "A deployment's starpath.yaml (docs/ROADMAP.md, M1 wave contract). Secrets never appear here: they live in the secrets/ folder beside it.",
+  "description": "A deployment's starpath.yaml (docs/ROADMAP.md, M1 and M2 wave contracts). Secrets never appear here: they live in the secrets/ folder beside it.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["deployment"],
+  "required": [
+    "deployment"
+  ],
   "properties": {
     "deployment": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "properties": {
         "name": {
           "description": "Name of the deployment: lower case letters, digits and hyphens, starting with a letter. Used as the Compose project name.",
@@ -73,6 +77,48 @@
         }
       }
     },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "Gateway container image, pinned by tag or digest. Default: the image of the CLI's version.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "description": "Host port the gateway publishes on network.bindAddress: the only published port (FR-032).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 19480
+        },
+        "corsOrigins": {
+          "description": "Browser origins allowed to call the gateway (GATEWAY_CORS_ORIGINS).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "default": [
+            "http://127.0.0.1:19483"
+          ]
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "MCP server container image, pinned by tag or digest. Default: the image of the CLI's version. It listens only on the private network; clients reach it through the gateway's /mcp.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "dataset": {
       "type": "object",
       "additionalProperties": false,
@@ -108,7 +154,12 @@
       "properties": {
         "level": {
           "type": "string",
-          "enum": ["debug", "info", "warn", "error"],
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
           "default": "info"
         }
       }

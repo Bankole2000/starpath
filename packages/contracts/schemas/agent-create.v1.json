@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/agent-create.v1.json",
+  "title": "AgentCreate",
+  "description": "`POST /v1/agents` request body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "description": "Name, unique within its owner.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "ownerApplicationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The application that owns the agent; absent for an agent the operator owns."
+    },
+    "scopes": {
+      "description": "Scopes this agent's credentials may carry (default none).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "approvalPolicy": {
+      "$ref": "agent.v1.json#/$defs/approvalPolicy"
+    }
+  }
+}

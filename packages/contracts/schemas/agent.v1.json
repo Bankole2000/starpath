@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/agent.v1.json",
+  "title": "Agent",
+  "description": "A registered AI agent (R-06).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "scopes",
+    "approvalPolicy",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "description": "Name, unique within its owner.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "ownerApplicationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The application that owns the agent; absent for an agent the operator owns."
+    },
+    "scopes": {
+      "description": "Scopes this agent's credentials may carry.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "approvalPolicy": {
+      "$ref": "#/$defs/approvalPolicy"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "approvalPolicy": {
+      "title": "ApprovalPolicy",
+      "description": "Actions this agent may only request, never run: each needs an operator's approval (BR-003).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        }
+      }
+    },
+    "action": {
+      "description": "An action name, `<resource>.<verb>`, e.g. `credentials.revoke`.",
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z]+)+$"
+    }
+  }
+}

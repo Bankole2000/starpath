@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/whoami.v1.json",
+  "title": "Whoami",
+  "description": "`GET /v1/whoami`: the caller's principal and what its credential allows.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "principalType",
+    "principalId",
+    "scopes",
+    "credential"
+  ],
+  "properties": {
+    "principalType": {
+      "type": "string",
+      "enum": [
+        "application",
+        "agent",
+        "operator"
+      ]
+    },
+    "principalId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "applicationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The application whose data the caller sees; absent for operators and operator-owned agents."
+    },
+    "scopes": {
+      "description": "The credential's scopes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "credential": {
+      "title": "WhoamiCredential",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "prefix"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "prefix": {
+          "description": "Public part of the credential, shown in lists to recognise it.",
+          "type": "string",
+          "pattern": "^[a-z0-9]{8}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

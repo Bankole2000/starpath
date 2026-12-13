@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/audit-record-list.v1.json",
+  "title": "AuditRecordList",
+  "description": "`GET /v1/audit`: one page of audit records, newest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "description": "Matching audit records.",
+      "type": "array",
+      "items": {
+        "$ref": "audit-record.v1.json"
+      }
+    },
+    "nextCursor": {
+      "description": "Pass as `cursor` to get the next page; absent on the last page.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

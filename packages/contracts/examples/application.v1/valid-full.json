@@ -1,0 +1,13 @@
+{
+  "id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b",
+  "name": "chitty-logistics",
+  "status": "active",
+  "capabilities": [
+    "health:read"
+  ],
+  "rateLimit": {
+    "rps": 20,
+    "burst": 40
+  },
+  "createdAt": "2026-12-13T10:00:00Z"
+}

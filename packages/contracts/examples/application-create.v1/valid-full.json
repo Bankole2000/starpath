@@ -1,0 +1,9 @@
+{
+  "name": "chitty-logistics",
+  "capabilities": [
+    "health:read"
+  ],
+  "rateLimit": {
+    "rps": 20
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "scopes": [
+    "health:read",
+    "audit:read"
+  ]
+}

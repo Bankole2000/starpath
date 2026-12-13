@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/agent-list.v1.json",
+  "title": "AgentList",
+  "description": "`GET /v1/agents`: one page of agents, oldest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "description": "The agents the caller may see.",
+      "type": "array",
+      "items": {
+        "$ref": "agent.v1.json"
+      }
+    },
+    "nextCursor": {
+      "description": "Pass as `cursor` to get the next page; absent on the last page.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

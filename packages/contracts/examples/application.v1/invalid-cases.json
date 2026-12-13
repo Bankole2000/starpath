@@ -1,0 +1,6 @@
+[
+  {"description": "bad name", "expectPaths": ["/name"], "document": {"id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b", "name": "Chitty Logistics", "status": "active", "capabilities": ["health:read"], "rateLimit": {"rps": 20, "burst": 40}, "createdAt": "2026-12-13T10:00:00Z"}},
+  {"description": "unknown capability", "expectPaths": ["/capabilities/0"], "document": {"id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b", "name": "chitty-logistics", "status": "active", "capabilities": ["root"], "rateLimit": {"rps": 20, "burst": 40}, "createdAt": "2026-12-13T10:00:00Z"}},
+  {"description": "zero rps", "expectPaths": ["/rateLimit/rps"], "document": {"id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b", "name": "chitty-logistics", "status": "active", "capabilities": ["health:read"], "rateLimit": {"rps": 0}, "createdAt": "2026-12-13T10:00:00Z"}},
+  {"description": "unknown status", "expectPaths": ["/status"], "document": {"id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b", "name": "chitty-logistics", "status": "deleted", "capabilities": ["health:read"], "rateLimit": {"rps": 20, "burst": 40}, "createdAt": "2026-12-13T10:00:00Z"}}
+]

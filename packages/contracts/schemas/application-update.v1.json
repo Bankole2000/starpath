@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/application-update.v1.json",
+  "title": "ApplicationUpdate",
+  "description": "`PATCH /v1/applications/{id}` request body: the settings to change. Changes apply from the next request.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "capabilities": {
+      "description": "Replaces the capabilities.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "rateLimit": {
+      "$ref": "application.v1.json#/$defs/rateLimit"
+    },
+    "status": {
+      "description": "`suspended` and `retired` applications' credentials are refused.",
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "retired"
+      ]
+    }
+  }
+}

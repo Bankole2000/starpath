@@ -11,7 +11,7 @@
     { "code": 130, "meaning": "Interrupted (Ctrl+C)" }
   ],
   "errors": [
-    { "code": "INTERNAL", "exitCode": 1, "message": "An unexpected error occurred.", "hint": "Run again with --verbose and report the output if it keeps happening." },
+    { "code": "INTERNAL", "httpStatus": 500, "exitCode": 1, "message": "An unexpected error occurred.", "hint": "Run again with --verbose and report the output if it keeps happening." },
     { "code": "USAGE_INVALID", "exitCode": 2, "message": "The command, a flag or an argument is not valid.", "hint": "Run the command with --help to see its usage." },
     { "code": "CONFIG_NOT_FOUND", "exitCode": 2, "message": "The configuration file was not found.", "hint": "Run `starpath init`, or pass --config with the path of starpath.yaml." },
     { "code": "CONFIG_INVALID", "exitCode": 2, "message": "The configuration is not valid.", "hint": "Fix each setting listed in details.problems, then run `starpath config validate`." },
@@ -24,13 +24,20 @@
     { "code": "REDIS_UNAVAILABLE", "exitCode": 4, "message": "Redis is not reachable.", "hint": "Run `starpath status` and check the redis service." },
     { "code": "MIGRATION_FAILED", "exitCode": 1, "message": "A database migration failed.", "hint": "Check `starpath logs pipeline`; the database is left at the last migration that succeeded." },
     { "code": "APPROVAL_REQUIRED", "exitCode": 5, "message": "This operation needs a human approval before it runs.", "hint": "Ask an operator to approve the request listed in details.approvalRequest (from M2)." },
-    { "code": "TIMEOUT", "exitCode": 6, "message": "The operation did not finish in time.", "hint": "Run it again with a longer --timeout, or check `starpath status`." },
+    { "code": "TIMEOUT", "httpStatus": 504, "exitCode": 6, "message": "The operation did not finish in time.", "hint": "Run it again with a longer --timeout, or check `starpath status`." },
     { "code": "INTERRUPTED", "exitCode": 130, "message": "The operation was interrupted.", "hint": "Run it again; operations that write data leave nothing partial behind." },
     { "code": "DATASET_DOWNLOAD_FAILED", "exitCode": 1, "message": "The dataset could not be downloaded.", "hint": "Check the source URL and the network; downloads resume where they stopped." },
     { "code": "DATASET_CHECKSUM_MISMATCH", "exitCode": 1, "message": "The dataset does not match its published checksum.", "hint": "Download it again, or check that the checksum URL belongs to the same extract." },
     { "code": "DATASET_INVALID", "exitCode": 1, "message": "The dataset file is not a readable OSM PBF file.", "hint": "Check that the source URL points to a .osm.pbf extract and that the download is complete." },
     { "code": "DATASET_EMPTY", "exitCode": 1, "message": "The dataset contains no map data.", "hint": "Check that the extract covers the intended region." },
     { "code": "DATASET_ALREADY_IMPORTED", "exitCode": 1, "message": "This dataset has already been imported.", "hint": "Use the existing version shown in details.id, or pass --if-absent to treat this as success." },
-    { "code": "DATASET_NOT_FOUND", "exitCode": 1, "message": "No dataset version has this ID.", "hint": "Run `starpath data versions` to list the dataset versions." }
+    { "code": "DATASET_NOT_FOUND", "exitCode": 1, "message": "No dataset version has this ID.", "hint": "Run `starpath data versions` to list the dataset versions." },
+    { "code": "AUTH_UNAUTHENTICATED", "httpStatus": 401, "exitCode": 1, "message": "The request has no valid credential.", "hint": "Send a current credential as `Authorization: Bearer <credential>`; it may be missing, unknown, expired or revoked." },
+    { "code": "AUTH_FORBIDDEN", "httpStatus": 403, "exitCode": 1, "message": "The credential does not allow this operation.", "hint": "Ask an operator for a credential with the scope listed in details.requiredScope." },
+    { "code": "NOT_FOUND", "httpStatus": 404, "exitCode": 1, "message": "The resource was not found.", "hint": "Check the ID; you can only see your own application's resources." },
+    { "code": "VALIDATION_FAILED", "httpStatus": 400, "exitCode": 1, "message": "The request is not valid.", "hint": "Fix each field listed in details.problems and send it again." },
+    { "code": "CONFLICT", "httpStatus": 409, "exitCode": 1, "message": "The request conflicts with the current state.", "hint": "Read details for what conflicts, e.g. a name that is already taken." },
+    { "code": "RATE_LIMITED", "httpStatus": 429, "exitCode": 1, "message": "Too many requests for this credential.", "hint": "Wait for the number of seconds in the Retry-After header, then send it again." },
+    { "code": "DEPENDENCY_UNAVAILABLE", "httpStatus": 503, "exitCode": 1, "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." }
   ]
 }

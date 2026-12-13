@@ -1,0 +1,7 @@
+{
+  "status": "suspended",
+  "rateLimit": {
+    "rps": 5,
+    "burst": 10
+  }
+}

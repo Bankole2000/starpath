@@ -1,0 +1,505 @@
+openapi: 3.1.1
+info:
+  title: Starpath gateway API
+  version: 1.0.0
+  summary: Starpath's REST API (docs/ROADMAP.md, M2 wave contract).
+  description: |
+    The single HTTP entry point of a Starpath deployment. Every request except `GET /healthz`
+    sends a credential as `Authorization: Bearer <credential>`; each operation lists the scope
+    it needs in its security requirement. Errors use the error body (`error.v1.json`) with the
+    stable codes in `errors.md`. Changes within `/v1` are additive only (docs/TECHNICAL.md,
+    API compatibility).
+
+    Another application's resources answer 404 `NOT_FOUND`, never 403, so a caller learns
+    nothing about them. Every privileged action writes one audit record.
+
+    Schemas are referenced from `../schemas/`, beside this file in `packages/contracts`. Served
+    by the gateway, this document and the schemas are under `/v1/` (`/v1/openapi.yaml`,
+    `/v1/schemas/{name}`).
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://127.0.0.1:19480
+    description: Local deployment (gateway.port on network.bindAddress)
+tags:
+  - name: meta
+    description: Liveness and the caller's identity.
+  - name: applications
+    description: Registered internal applications (R-05, FT-014, FT-017).
+  - name: agents
+    description: Registered AI agents (R-06, FT-016).
+  - name: credentials
+    description: Scoped, expiring, revocable credentials (R-07, FT-015, FT-018).
+  - name: audit
+    description: The append-only audit trail (R-08, FT-021, FT-022).
+security:
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      operationId: getLiveness
+      tags: [meta]
+      summary: Liveness check
+      description: Answers while the process runs. Unauthenticated; no internal detail (API-006).
+      security: []
+      responses:
+        "200":
+          description: The gateway is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example: { status: ok }
+  /v1/whoami:
+    get:
+      operationId: getWhoami
+      tags: [meta]
+      summary: The caller's principal and scopes
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: The caller.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/whoami.v1.json" }
+              example:
+                principalType: agent
+                principalId: 5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9
+                name: ops-assistant
+                applicationId: 2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b
+                scopes: ["health:read"]
+                credential: { id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d, prefix: k3x9q2ab, expiresAt: "2027-03-13T10:00:00Z" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/applications:
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: List applications
+      description: Operators see every application; an application or its agents see only their own.
+      security:
+        - bearer: ["apps:read"]
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of applications.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/application-list.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Register an application
+      description: Privileged and audited (`applications.create`).
+      security:
+        - bearer: ["apps:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/application-create.v1.json" }
+      responses:
+        "201":
+          description: The new application.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/application.v1.json" }
+              example: { id: 2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b, name: chitty-logistics, status: active, capabilities: ["health:read"], createdAt: "2026-12-13T10:00:00Z" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/applications/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getApplication
+      tags: [applications]
+      summary: Get an application
+      security:
+        - bearer: ["apps:read"]
+      responses:
+        "200":
+          description: The application.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/application.v1.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+    patch:
+      operationId: updateApplication
+      tags: [applications]
+      summary: Change an application's capabilities, rate limit or status
+      description: Applies from the next request. Privileged and audited (`applications.update`).
+      security:
+        - bearer: ["apps:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/application-update.v1.json" }
+      responses:
+        "200":
+          description: The updated application.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/application.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/agents:
+    get:
+      operationId: listAgents
+      tags: [agents]
+      summary: List agents
+      security:
+        - bearer: ["agents:read"]
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of agents.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/agent-list.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+    post:
+      operationId: createAgent
+      tags: [agents]
+      summary: Register an agent
+      description: Without `ownerApplicationId` the operator owns the agent. Privileged and audited (`agents.create`).
+      security:
+        - bearer: ["agents:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/agent-create.v1.json" }
+      responses:
+        "201":
+          description: The new agent.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/agent.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/agents/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Get an agent
+      security:
+        - bearer: ["agents:read"]
+      responses:
+        "200":
+          description: The agent.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/agent.v1.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      summary: Change an agent's scopes or approval policy
+      description: Applies from the next request. Privileged and audited (`agents.update`).
+      security:
+        - bearer: ["agents:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/agent-update.v1.json" }
+      responses:
+        "200":
+          description: The updated agent.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/agent.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/credentials:
+    get:
+      operationId: listCredentials
+      tags: [credentials]
+      summary: List credentials
+      description: Never includes secrets.
+      security:
+        - bearer: ["credentials:write"]
+      parameters:
+        - name: principalType
+          in: query
+          schema: { type: string, enum: [application, agent, operator] }
+        - name: principalId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of credentials.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/credential-list.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+    post:
+      operationId: createCredential
+      tags: [credentials]
+      summary: Issue a credential for an application or agent
+      description: |
+        The secret is in this response only and is stored as an argon2id hash. The scopes must be a
+        subset of the principal's capabilities (application) or scopes (agent), and
+        `approvals:decide` is never granted. Privileged and audited (`credentials.create`).
+      security:
+        - bearer: ["credentials:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/credential-create.v1.json" }
+      responses:
+        "201":
+          description: The new credential and its secret.
+          headers:
+            Cache-Control:
+              description: Always `no-store`, so the secret is never cached.
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "../schemas/issued-credential.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/credentials/{id}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      operationId: revokeCredential
+      tags: [credentials]
+      summary: Revoke a credential
+      description: |
+        Requests with the credential fail from the next one. Revoking an already revoked credential
+        returns it unchanged. Privileged and audited (`credentials.revoke`). When an application or
+        agent revokes another principal's credential, the request needs approval (added with the
+        approvals endpoints).
+      security:
+        - bearer: ["credentials:revoke"]
+      responses:
+        "200":
+          description: The revoked credential.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/credential.v1.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/audit:
+    get:
+      operationId: searchAudit
+      tags: [audit]
+      summary: Search audit records
+      description: Newest first. Applications and their agents see only their own application's records.
+      security:
+        - bearer: ["audit:read"]
+      parameters:
+        - name: actor
+          in: query
+          description: Principal ID of the actor.
+          schema: { type: string, minLength: 1 }
+        - name: action
+          in: query
+          description: Action name, e.g. `credentials.revoke`.
+          schema: { type: string, pattern: '^[a-z]+(\.[a-z]+)+$' }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of matching audit records.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/audit-record-list.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: "sp_<kind>_<prefix>_<secret>"
+      description: |
+        A Starpath credential (docs/ROADMAP.md, M2 wave contract). The scopes in each operation's
+        security requirement are values of `scope.v1.json`.
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `nextCursor` of the previous page.
+      schema: { type: string, minLength: 1 }
+    Limit:
+      name: limit
+      in: query
+      description: Page size, at most SEARCH_MAX_RESULTS (default 50).
+      schema: { type: integer, minimum: 1, default: 50 }
+  headers:
+    Location:
+      description: URL of the created resource.
+      schema: { type: string }
+    RequestID:
+      description: The request's ID, from `X-Request-ID` or generated; quote it when reporting a problem.
+      schema: { type: string }
+  responses:
+    Unauthenticated:
+      description: Missing, unknown, expired or revoked credential (`AUTH_UNAUTHENTICATED`).
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: AUTH_UNAUTHENTICATED, message: The request has no valid credential., hint: "Send a current credential as `Authorization: Bearer <credential>`." } }
+    Forbidden:
+      description: The credential lacks the operation's scope (`AUTH_FORBIDDEN`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: AUTH_FORBIDDEN, message: The credential does not allow this operation., details: { requiredScope: "apps:write" } } }
+    NotFound:
+      description: No such resource, or another application's (`NOT_FOUND`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: NOT_FOUND, message: The resource was not found. } }
+    ValidationFailed:
+      description: The request breaks its schema (`VALIDATION_FAILED`); `details.problems` lists each field.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: VALIDATION_FAILED, message: The request is not valid., details: { problems: [{ path: /name, message: does not match pattern }] } } }
+    Conflict:
+      description: The request conflicts with the current state (`CONFLICT`), e.g. a taken name.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: CONFLICT, message: The request conflicts with the current state., details: { field: name } } }
+    RateLimited:
+      description: Over the credential's rate limit (`RATE_LIMITED`).
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer, minimum: 1 }
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: RATE_LIMITED, message: Too many requests for this credential. } }
+    Internal:
+      description: An unexpected error (`INTERNAL`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: INTERNAL, message: An unexpected error occurred. } }
+    DependencyUnavailable:
+      description: PostgreSQL or Redis is unavailable (`DEPENDENCY_UNAVAILABLE`).
+      headers:
+        Retry-After:
+          description: Seconds to wait, when known.
+          schema: { type: integer, minimum: 1 }
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: DEPENDENCY_UNAVAILABLE, message: A service this request needs is unavailable. } }
