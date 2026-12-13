@@ -19,5 +19,6 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `starpath data versions` (`dataset-version-list.v1.json`) and `starpath data validate <version>` (`dataset-check.v1.json`; exit 1 with `DATASET_CHECKSUM_MISMATCH` when the stored file changed).
 ### Changed
 - `starpath docs --json` lists the gateway error codes added for M2 (`AUTH_UNAUTHENTICATED`, `AUTH_FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `RATE_LIMITED`, `DEPENDENCY_UNAVAILABLE`).
+- The deployment bundle `starpath init` writes includes the gateway and MCP services (off until M2's gateway is released; `COMPOSE_PROFILES=gateway` starts them), and `starpath.yaml` has a `gateway` section (port 19480, CORS origins).
 ### Fixed
 ### Removed
