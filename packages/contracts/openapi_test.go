@@ -273,8 +273,12 @@ func TestErrorCodesUsedOverHTTPHaveAStatus(t *testing.T) {
 		if info.HTTPStatus == 0 {
 			t.Errorf("%s has no HTTP status", code)
 		}
-		if info.ExitCode != 1 {
-			t.Errorf("%s: exit code %d; the M2 wave contract gives 1", code, info.ExitCode)
+		want := 1
+		if code == gen.ErrDependencyUnavailable {
+			want = 4 // like M1's DATABASE_UNAVAILABLE: a service can't be reached
+		}
+		if info.ExitCode != want {
+			t.Errorf("%s: exit code %d; the M2 wave contract gives %d", code, info.ExitCode, want)
 		}
 	}
 }

@@ -36,7 +36,7 @@ Every error is returned as the error body in `schemas/error.v1.json`: `{ "error"
 | `DATASET_EMPTY` | — | 1 | The dataset contains no map data. | Check that the extract covers the intended region. |
 | `DATASET_INVALID` | — | 1 | The dataset file is not a readable OSM PBF file. | Check that the source URL points to a .osm.pbf extract and that the download is complete. |
 | `DATASET_NOT_FOUND` | — | 1 | No dataset version has this ID. | Run `starpath data versions` to list the dataset versions. |
-| `DEPENDENCY_UNAVAILABLE` | 503 | 1 | A service this request needs is unavailable. | Try again shortly; operators can run `starpath status` to see which service is down. |
+| `DEPENDENCY_UNAVAILABLE` | 503 | 4 | A service this request needs is unavailable. | Try again shortly; operators can run `starpath status` to see which service is down. |
 | `DEPLOYMENT_EXISTS` | — | 1 | A deployment already exists in this folder. | Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept). |
 | `DOCKER_UNAVAILABLE` | — | 3 | Docker is not installed or not running. | Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`. |
 | `HOST_CHECK_FAILED` | — | 1 | The host does not meet a requirement. | Fix each problem `starpath doctor` lists, then run it again. |

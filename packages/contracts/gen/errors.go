@@ -104,7 +104,7 @@ var Errors = map[ErrorCode]ErrorInfo{
 	ErrValidationFailed:        {Code: ErrValidationFailed, ExitCode: 1, HTTPStatus: 400, Message: "The request is not valid.", Hint: "Fix each field listed in details.problems and send it again."},
 	ErrConflict:                {Code: ErrConflict, ExitCode: 1, HTTPStatus: 409, Message: "The request conflicts with the current state.", Hint: "Read details for what conflicts, e.g. a name that is already taken."},
 	ErrRateLimited:             {Code: ErrRateLimited, ExitCode: 1, HTTPStatus: 429, Message: "Too many requests for this credential.", Hint: "Wait for the number of seconds in the Retry-After header, then send it again."},
-	ErrDependencyUnavailable:   {Code: ErrDependencyUnavailable, ExitCode: 1, HTTPStatus: 503, Message: "A service this request needs is unavailable.", Hint: "Try again shortly; operators can run `starpath status` to see which service is down."},
+	ErrDependencyUnavailable:   {Code: ErrDependencyUnavailable, ExitCode: 4, HTTPStatus: 503, Message: "A service this request needs is unavailable.", Hint: "Try again shortly; operators can run `starpath status` to see which service is down."},
 }
 
 // ExitCodes documents every process exit code.

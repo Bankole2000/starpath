@@ -431,7 +431,7 @@
     },
     {
       "code": "DEPENDENCY_UNAVAILABLE",
-      "exitCode": 1,
+      "exitCode": 4,
       "message": "A service this request needs is unavailable.",
       "hint": "Try again shortly; operators can run `starpath status` to see which service is down."
     },

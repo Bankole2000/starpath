@@ -38,6 +38,6 @@
     { "code": "VALIDATION_FAILED", "httpStatus": 400, "exitCode": 1, "message": "The request is not valid.", "hint": "Fix each field listed in details.problems and send it again." },
     { "code": "CONFLICT", "httpStatus": 409, "exitCode": 1, "message": "The request conflicts with the current state.", "hint": "Read details for what conflicts, e.g. a name that is already taken." },
     { "code": "RATE_LIMITED", "httpStatus": 429, "exitCode": 1, "message": "Too many requests for this credential.", "hint": "Wait for the number of seconds in the Retry-After header, then send it again." },
-    { "code": "DEPENDENCY_UNAVAILABLE", "httpStatus": 503, "exitCode": 1, "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." }
+    { "code": "DEPENDENCY_UNAVAILABLE", "httpStatus": 503, "exitCode": 4, "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." }
   ]
 }
