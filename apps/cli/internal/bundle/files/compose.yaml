@@ -8,6 +8,9 @@
 # - PostgreSQL and Redis publish no host ports. They live on the `backend` network, which
 #   is internal (no route to or from outside the host).
 # - Only the pipeline also joins `egress`, to download dataset extracts.
+# - Only the gateway publishes a host port, on network.bindAddress:gateway.port (default
+#   127.0.0.1:19480), through the `edge` network. The mcp service is reached only through
+#   the gateway's /mcp, inside the `backend` network.
 # - Passwords are Compose secrets read from secrets/ files; nothing secret is in this file,
 #   in .env or in starpath.yaml, and services read them from /run/secrets/<name>.
 # - Secret files hold the value only, with no line ending: PostgreSQL's entrypoint strips a
@@ -16,6 +19,13 @@
 # M1 services: postgres, redis, and pipeline (a job service: the CLI runs its commands with
 # `docker compose run --rm pipeline <command> --json`, per the M1 wave contract in
 # docs/ROADMAP.md; it is not a long-running container, so `up` doesn't start it).
+#
+# M2 services: gateway and mcp (M2 wave contract in docs/ROADMAP.md). Until their images
+# and the CLI's operator token exist (TASK-019, TASK-022, TASK-023), they sit in the
+# `gateway` profile, so `starpath up` doesn't start them yet; `COMPOSE_PROFILES=gateway`
+# does. The M2 smoke suite (TASK-026) removes the profile.
+# Image contract for both: the binary is /usr/local/bin/<service> in a distroless image,
+# and `<service> healthcheck` exits 0 when its own /healthz answers 200.
 name: ${COMPOSE_PROJECT_NAME:?set by starpath init}
 
 x-logging: &logging
@@ -108,10 +118,90 @@ services:
     restart: "no"
     logging: *logging
 
+  gateway:
+    # STARPATH_GATEWAY_IMAGE is a whole image reference (starpath.yaml gateway.image).
+    image: ${STARPATH_GATEWAY_IMAGE:-ghcr.io/bankole2000/starpath-gateway:${STARPATH_VERSION:?set by starpath init}}
+    profiles: ["gateway"]   # until TASK-026; see the header
+    environment:
+      # No secrets here: the gateway reads them from the *_FILE paths.
+      STARPATH_LISTEN_ADDR: ":19480"
+      STARPATH_DATABASE_URL: postgres://starpath@postgres:5432/starpath?sslmode=disable
+      STARPATH_DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+      STARPATH_REDIS_URL: redis://redis:6379/0
+      STARPATH_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      STARPATH_OPERATOR_TOKEN_FILE: /run/secrets/operator_token
+      STARPATH_MCP_URL: http://mcp:19481/mcp
+      # Comma-separated (starpath.yaml gateway.corsOrigins).
+      GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-http://127.0.0.1:19483}
+      STARPATH_LOG_LEVEL: ${STARPATH_LOG_LEVEL:-info}
+      # Settings with defaults (docs/PRD.md BR-002, BR-003, BR-005).
+      RATE_LIMIT_DEFAULT_RPS: ${RATE_LIMIT_DEFAULT_RPS:-50}
+      RATE_LIMIT_DEFAULT_BURST: ${RATE_LIMIT_DEFAULT_BURST:-100}
+      CREDENTIAL_DEFAULT_TTL_DAYS: ${CREDENTIAL_DEFAULT_TTL_DAYS:-90}
+      APPROVAL_TTL_HOURS: ${APPROVAL_TTL_HOURS:-24}
+      APPROVAL_REQUIRED_ACTIONS: ${APPROVAL_REQUIRED_ACTIONS:-credentials.revoke}
+      SEARCH_MAX_RESULTS: ${SEARCH_MAX_RESULTS:-50}
+    secrets:
+      - postgres_password
+      - redis_password
+      - operator_token
+    ports:
+      # The only published port of the bundle (PRD FR-032, TC-029).
+      - name: http
+        target: 19480
+        host_ip: ${STARPATH_BIND_ADDRESS:-127.0.0.1}
+        published: "${STARPATH_GATEWAY_PORT:-19480}"
+        protocol: tcp
+    networks:
+      - backend
+      - edge
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/gateway", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  mcp:
+    # STARPATH_MCP_IMAGE is a whole image reference (starpath.yaml mcp.image).
+    image: ${STARPATH_MCP_IMAGE:-ghcr.io/bankole2000/starpath-mcp:${STARPATH_VERSION:?set by starpath init}}
+    profiles: ["gateway"]   # until TASK-026; see the header
+    # No secrets and no published port: it calls the gateway with each caller's own credential.
+    environment:
+      STARPATH_LISTEN_ADDR: ":19481"
+      STARPATH_GATEWAY_URL: http://gateway:19480
+      STARPATH_LOG_LEVEL: ${STARPATH_LOG_LEVEL:-info}
+    expose:
+      - "19481"
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/mcp", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
 networks:
   backend:
     internal: true
   egress: {}
+  # Carries the gateway's published port; `backend` is internal, so it can't publish one.
+  edge: {}
 
 volumes:
   postgres-data: {}
@@ -130,3 +220,6 @@ secrets:
     file: ./secrets/postgres_password
   redis_password:
     file: ./secrets/redis_password
+  # The bootstrap operator credential (sp_op_…), mounted only into the gateway.
+  operator_token:
+    file: ./secrets/operator_token

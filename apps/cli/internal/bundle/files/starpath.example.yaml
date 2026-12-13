@@ -10,8 +10,23 @@ deployment:
   dataDir: ./data
 
 network:
-  # Host address that published ports bind to (none in M1; the gateway from M2).
+  # Host address that published ports bind to: the gateway's, the only one.
   bindAddress: 127.0.0.1
+
+gateway:
+  # Host port of the gateway, Starpath's single HTTP entry point (REST /v1 and MCP /mcp).
+  port: 19480
+  # Browser origins allowed to call the gateway.
+  corsOrigins:
+    - http://127.0.0.1:19483
+  # Rate limits, credential expiry and approvals are settings with defaults in .env
+  # (RATE_LIMIT_DEFAULT_RPS, RATE_LIMIT_DEFAULT_BURST, CREDENTIAL_DEFAULT_TTL_DAYS,
+  # APPROVAL_TTL_HOURS, APPROVAL_REQUIRED_ACTIONS); see .env.example.
+  # image: ghcr.io/bankole2000/starpath-gateway:<version>
+
+# The MCP server has no published port: clients reach it through the gateway's /mcp.
+# mcp:
+#   image: ghcr.io/bankole2000/starpath-mcp:<version>
 
 # Images are pinned by the bundle (compose.yaml). Override only to test another version.
 # postgres:
