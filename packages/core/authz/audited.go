@@ -33,8 +33,7 @@ type Action struct {
 //
 // fn returns the action's target when it learns it (e.g. a new ID), or "".
 func Audited(ctx context.Context, pool *pgxpool.Pool, p Principal, a Action, fn func(pgx.Tx) (target string, err error)) error {
-	var err error
-	err = InScope(ctx, pool, p, func(tx pgx.Tx) error {
+	err := InScope(ctx, pool, p, func(tx pgx.Tx) error {
 		target, ferr := fn(tx)
 		if ferr != nil {
 			return ferr

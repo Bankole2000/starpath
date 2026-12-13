@@ -39,8 +39,8 @@ func InOwner(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) err
 // lists page by ID.
 func NewID() string {
 	var b [16]byte
-	_, _ = rand.Read(b[:]) // crypto/rand never fails on supported platforms
-	ms := uint64(time.Now().UnixMilli())     //nolint:gosec // positive for any real clock
+	_, _ = rand.Read(b[:])                             // crypto/rand never fails on supported platforms
+	ms := uint64(time.Now().UnixMilli())               //nolint:gosec // positive for any real clock
 	binary.BigEndian.PutUint16(b[0:2], uint16(ms>>32)) //nolint:gosec // the top 16 of 48 bits
 	binary.BigEndian.PutUint32(b[2:6], uint32(ms))     //nolint:gosec // the low 32 of 48 bits
 	b[6] = b[6]&0x0f | 0x70
@@ -353,7 +353,7 @@ func UpdateAgent(ctx context.Context, tx pgx.Tx, id string, in gen.AgentUpdate) 
 
 // ----- Credentials -----
 
-const credentialColumns = "id::text, principal_type, principal_id::text, prefix, scopes, expires_at, revoked_at, last_used_at"
+const credentialColumns = "id::text, principal_type, principal_id::text, prefix, scopes, expires_at, revoked_at, last_used_at" //nolint:gosec // column names, not a credential
 
 func scanCredential(row pgx.Row) (gen.Credential, error) {
 	var c gen.Credential

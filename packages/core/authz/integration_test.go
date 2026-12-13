@@ -292,7 +292,7 @@ func TestCredentialsAreHashedAndShownOnce(t *testing.T) {
 	if err != nil || tok.Prefix != c.Credential.Prefix || tok.Type != authz.Application {
 		t.Fatalf("issued %+v: %v", c, err)
 	}
-	if c.Credential.ExpiresAt == nil || c.Credential.ExpiresAt.Sub(time.Now()) < 89*24*time.Hour {
+	if c.Credential.ExpiresAt == nil || time.Until(*c.Credential.ExpiresAt) < 89*24*time.Hour {
 		t.Fatalf("default expiry: %v", c.Credential.ExpiresAt)
 	}
 	var hash string

@@ -217,8 +217,8 @@ func TestPrincipalRules(t *testing.T) {
 	base := func(pt string) store.CredentialLookup {
 		return store.CredentialLookup{
 			ID: "c", PrincipalType: pt, PrincipalID: "p", Prefix: "abcdefgh",
-			Scopes:            []gen.Scope{gen.ScopeAppsRead, gen.ScopeAuditRead, gen.ScopeApprovalsDecide},
-			ApplicationID:     "app", ApplicationStatus: "active",
+			Scopes:        []gen.Scope{gen.ScopeAppsRead, gen.ScopeAuditRead, gen.ScopeApprovalsDecide},
+			ApplicationID: "app", ApplicationStatus: "active",
 			ApplicationCapabilities: []gen.Scope{gen.ScopeAppsRead, gen.ScopeApprovalsDecide},
 			ApplicationRateLimit:    &gen.RateLimit{Rps: &rps},
 			AgentFound:              true, AgentScopes: []gen.Scope{gen.ScopeAppsRead, gen.ScopeAuditRead},

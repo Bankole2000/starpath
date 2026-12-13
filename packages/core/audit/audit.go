@@ -158,4 +158,3 @@ func decodeCursor(c string) (int64, error) {
 	}
 	return n, nil
 }
-
