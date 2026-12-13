@@ -1,0 +1,4 @@
+[
+  {"description": "unknown scope", "expectPaths": [""], "document": "everything"},
+  {"description": "not a string", "expectPaths": [""], "document": 3}
+]

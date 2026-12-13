@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/application.v1.json",
+  "title": "Application",
+  "description": "A registered internal application (R-05).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "status",
+    "capabilities",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "description": "Unique name: lower case letters, digits and hyphens, starting with a letter.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "status": {
+      "description": "`suspended` and `retired` applications' credentials are refused.",
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "retired"
+      ]
+    },
+    "capabilities": {
+      "description": "Scopes this application's credentials may carry.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "rateLimit": {
+      "$ref": "#/$defs/rateLimit"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "rateLimit": {
+      "title": "RateLimit",
+      "description": "Per-credential token bucket. Missing values use RATE_LIMIT_DEFAULT_RPS (50) and RATE_LIMIT_DEFAULT_BURST (100).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rps": {
+          "description": "Requests per second, sustained.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "burst": {
+          "description": "Requests allowed at once.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

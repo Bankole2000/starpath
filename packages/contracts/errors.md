@@ -3,7 +3,7 @@
 
 Every Starpath error code (docs/TECHNICAL.md, Error handling). Codes are stable: never rename one or change its meaning; add new ones instead. `task generate` writes errors.md and gen/errors.go from this file.
 
-Every error is returned as the error body in `schemas/error.v1.json`: `{ "error": { "code", "message", "hint", "details" } }`. The CLI exits with the code's exit code.
+Every error is returned as the error body in `schemas/error.v1.json`: `{ "error": { "code", "message", "hint", "details" } }`. The CLI exits with the code's exit code; HTTP servers answer with the code's HTTP status (— for codes not returned over HTTP).
 
 ## Exit codes
 
@@ -20,26 +20,33 @@ Every error is returned as the error body in `schemas/error.v1.json`: `{ "error"
 
 ## Codes
 
-| Code | Exit code | Meaning | What to do |
-|---|---|---|---|
-| `APPROVAL_REQUIRED` | 5 | This operation needs a human approval before it runs. | Ask an operator to approve the request listed in details.approvalRequest (from M2). |
-| `COMPOSE_UNAVAILABLE` | 3 | Docker Compose v2 is not available. | Install the Docker Compose v2 plugin so that `docker compose version` works. |
-| `CONFIG_INVALID` | 2 | The configuration is not valid. | Fix each setting listed in details.problems, then run `starpath config validate`. |
-| `CONFIG_NOT_FOUND` | 2 | The configuration file was not found. | Run `starpath init`, or pass --config with the path of starpath.yaml. |
-| `DATABASE_UNAVAILABLE` | 4 | The database is not reachable. | Run `starpath status` and check the postgres service. |
-| `DATASET_ALREADY_IMPORTED` | 1 | This dataset has already been imported. | Use the existing version shown in details.id, or pass --if-absent to treat this as success. |
-| `DATASET_CHECKSUM_MISMATCH` | 1 | The dataset does not match its published checksum. | Download it again, or check that the checksum URL belongs to the same extract. |
-| `DATASET_DOWNLOAD_FAILED` | 1 | The dataset could not be downloaded. | Check the source URL and the network; downloads resume where they stopped. |
-| `DATASET_EMPTY` | 1 | The dataset contains no map data. | Check that the extract covers the intended region. |
-| `DATASET_INVALID` | 1 | The dataset file is not a readable OSM PBF file. | Check that the source URL points to a .osm.pbf extract and that the download is complete. |
-| `DATASET_NOT_FOUND` | 1 | No dataset version has this ID. | Run `starpath data versions` to list the dataset versions. |
-| `DEPLOYMENT_EXISTS` | 1 | A deployment already exists in this folder. | Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept). |
-| `DOCKER_UNAVAILABLE` | 3 | Docker is not installed or not running. | Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`. |
-| `HOST_CHECK_FAILED` | 1 | The host does not meet a requirement. | Fix each problem `starpath doctor` lists, then run it again. |
-| `INTERNAL` | 1 | An unexpected error occurred. | Run again with --verbose and report the output if it keeps happening. |
-| `INTERRUPTED` | 130 | The operation was interrupted. | Run it again; operations that write data leave nothing partial behind. |
-| `MIGRATION_FAILED` | 1 | A database migration failed. | Check `starpath logs pipeline`; the database is left at the last migration that succeeded. |
-| `REDIS_UNAVAILABLE` | 4 | Redis is not reachable. | Run `starpath status` and check the redis service. |
-| `SERVICE_UNHEALTHY` | 4 | A service is not healthy. | Run `starpath status` to see which checks fail and `starpath logs <service>` for details. |
-| `TIMEOUT` | 6 | The operation did not finish in time. | Run it again with a longer --timeout, or check `starpath status`. |
-| `USAGE_INVALID` | 2 | The command, a flag or an argument is not valid. | Run the command with --help to see its usage. |
+| Code | HTTP | Exit code | Meaning | What to do |
+|---|---|---|---|---|
+| `APPROVAL_REQUIRED` | — | 5 | This operation needs a human approval before it runs. | Ask an operator to approve the request listed in details.approvalRequest (from M2). |
+| `AUTH_FORBIDDEN` | 403 | 1 | The credential does not allow this operation. | Ask an operator for a credential with the scope listed in details.requiredScope. |
+| `AUTH_UNAUTHENTICATED` | 401 | 1 | The request has no valid credential. | Send a current credential as `Authorization: Bearer <credential>`; it may be missing, unknown, expired or revoked. |
+| `COMPOSE_UNAVAILABLE` | — | 3 | Docker Compose v2 is not available. | Install the Docker Compose v2 plugin so that `docker compose version` works. |
+| `CONFIG_INVALID` | — | 2 | The configuration is not valid. | Fix each setting listed in details.problems, then run `starpath config validate`. |
+| `CONFIG_NOT_FOUND` | — | 2 | The configuration file was not found. | Run `starpath init`, or pass --config with the path of starpath.yaml. |
+| `CONFLICT` | 409 | 1 | The request conflicts with the current state. | Read details for what conflicts, e.g. a name that is already taken. |
+| `DATABASE_UNAVAILABLE` | — | 4 | The database is not reachable. | Run `starpath status` and check the postgres service. |
+| `DATASET_ALREADY_IMPORTED` | — | 1 | This dataset has already been imported. | Use the existing version shown in details.id, or pass --if-absent to treat this as success. |
+| `DATASET_CHECKSUM_MISMATCH` | — | 1 | The dataset does not match its published checksum. | Download it again, or check that the checksum URL belongs to the same extract. |
+| `DATASET_DOWNLOAD_FAILED` | — | 1 | The dataset could not be downloaded. | Check the source URL and the network; downloads resume where they stopped. |
+| `DATASET_EMPTY` | — | 1 | The dataset contains no map data. | Check that the extract covers the intended region. |
+| `DATASET_INVALID` | — | 1 | The dataset file is not a readable OSM PBF file. | Check that the source URL points to a .osm.pbf extract and that the download is complete. |
+| `DATASET_NOT_FOUND` | — | 1 | No dataset version has this ID. | Run `starpath data versions` to list the dataset versions. |
+| `DEPENDENCY_UNAVAILABLE` | 503 | 4 | A service this request needs is unavailable. | Try again shortly; operators can run `starpath status` to see which service is down. |
+| `DEPLOYMENT_EXISTS` | — | 1 | A deployment already exists in this folder. | Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept). |
+| `DOCKER_UNAVAILABLE` | — | 3 | Docker is not installed or not running. | Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`. |
+| `HOST_CHECK_FAILED` | — | 1 | The host does not meet a requirement. | Fix each problem `starpath doctor` lists, then run it again. |
+| `INTERNAL` | 500 | 1 | An unexpected error occurred. | Run again with --verbose and report the output if it keeps happening. |
+| `INTERRUPTED` | — | 130 | The operation was interrupted. | Run it again; operations that write data leave nothing partial behind. |
+| `MIGRATION_FAILED` | — | 1 | A database migration failed. | Check `starpath logs pipeline`; the database is left at the last migration that succeeded. |
+| `NOT_FOUND` | 404 | 1 | The resource was not found. | Check the ID; you can only see your own application's resources. |
+| `RATE_LIMITED` | 429 | 1 | Too many requests for this credential. | Wait for the number of seconds in the Retry-After header, then send it again. |
+| `REDIS_UNAVAILABLE` | — | 4 | Redis is not reachable. | Run `starpath status` and check the redis service. |
+| `SERVICE_UNHEALTHY` | — | 4 | A service is not healthy. | Run `starpath status` to see which checks fail and `starpath logs <service>` for details. |
+| `TIMEOUT` | 504 | 6 | The operation did not finish in time. | Run it again with a longer --timeout, or check `starpath status`. |
+| `USAGE_INVALID` | — | 2 | The command, a flag or an argument is not valid. | Run the command with --help to see its usage. |
+| `VALIDATION_FAILED` | 400 | 1 | The request is not valid. | Fix each field listed in details.problems and send it again. |

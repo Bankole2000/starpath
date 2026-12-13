@@ -4,5 +4,7 @@
   { "description": "unknown setting (typo)", "expectPaths": ["/deployment"], "document": { "deployment": { "name": "a", "datadir": "x" } } },
   { "description": "port out of range and wrong log level, both reported", "expectPaths": ["/logging/level", "/postgres/port"], "document": { "deployment": { "name": "a" }, "postgres": { "port": 70000 }, "logging": { "level": "verbose" } } },
   { "description": "source URL is not http(s)", "expectPaths": ["/dataset/sourceUrl"], "document": { "deployment": { "name": "a" }, "dataset": { "sourceUrl": "ftp://example.com/x.pbf" } } },
-  { "description": "a secret in the configuration is not a known setting", "expectPaths": ["/postgres"], "document": { "deployment": { "name": "a" }, "postgres": { "password": "hunter2" } } }
+  { "description": "a secret in the configuration is not a known setting", "expectPaths": ["/postgres"], "document": { "deployment": { "name": "a" }, "postgres": { "password": "hunter2" } } },
+  { "description": "gateway port out of range and a non-http CORS origin", "expectPaths": ["/gateway/port", "/gateway/corsOrigins/0"], "document": { "deployment": { "name": "a" }, "gateway": { "port": 0, "corsOrigins": ["file:///x"] } } },
+  { "description": "the operator token is a secret, not a setting", "expectPaths": ["/gateway"], "document": { "deployment": { "name": "a" }, "gateway": { "operatorToken": "sp_op_x" } } }
 ]

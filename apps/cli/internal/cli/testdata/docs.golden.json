@@ -352,6 +352,18 @@
       "hint": "Ask an operator to approve the request listed in details.approvalRequest (from M2)."
     },
     {
+      "code": "AUTH_FORBIDDEN",
+      "exitCode": 1,
+      "message": "The credential does not allow this operation.",
+      "hint": "Ask an operator for a credential with the scope listed in details.requiredScope."
+    },
+    {
+      "code": "AUTH_UNAUTHENTICATED",
+      "exitCode": 1,
+      "message": "The request has no valid credential.",
+      "hint": "Send a current credential as `Authorization: Bearer <credential>`; it may be missing, unknown, expired or revoked."
+    },
+    {
       "code": "COMPOSE_UNAVAILABLE",
       "exitCode": 3,
       "message": "Docker Compose v2 is not available.",
@@ -368,6 +380,12 @@
       "exitCode": 2,
       "message": "The configuration file was not found.",
       "hint": "Run `starpath init`, or pass --config with the path of starpath.yaml."
+    },
+    {
+      "code": "CONFLICT",
+      "exitCode": 1,
+      "message": "The request conflicts with the current state.",
+      "hint": "Read details for what conflicts, e.g. a name that is already taken."
     },
     {
       "code": "DATABASE_UNAVAILABLE",
@@ -412,6 +430,12 @@
       "hint": "Run `starpath data versions` to list the dataset versions."
     },
     {
+      "code": "DEPENDENCY_UNAVAILABLE",
+      "exitCode": 4,
+      "message": "A service this request needs is unavailable.",
+      "hint": "Try again shortly; operators can run `starpath status` to see which service is down."
+    },
+    {
       "code": "DEPLOYMENT_EXISTS",
       "exitCode": 1,
       "message": "A deployment already exists in this folder.",
@@ -448,6 +472,18 @@
       "hint": "Check `starpath logs pipeline`; the database is left at the last migration that succeeded."
     },
     {
+      "code": "NOT_FOUND",
+      "exitCode": 1,
+      "message": "The resource was not found.",
+      "hint": "Check the ID; you can only see your own application's resources."
+    },
+    {
+      "code": "RATE_LIMITED",
+      "exitCode": 1,
+      "message": "Too many requests for this credential.",
+      "hint": "Wait for the number of seconds in the Retry-After header, then send it again."
+    },
+    {
       "code": "REDIS_UNAVAILABLE",
       "exitCode": 4,
       "message": "Redis is not reachable.",
@@ -470,6 +506,12 @@
       "exitCode": 2,
       "message": "The command, a flag or an argument is not valid.",
       "hint": "Run the command with --help to see its usage."
+    },
+    {
+      "code": "VALIDATION_FAILED",
+      "exitCode": 1,
+      "message": "The request is not valid.",
+      "hint": "Fix each field listed in details.problems and send it again."
     }
   ]
 }

@@ -14,6 +14,8 @@ import (
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )
@@ -21,7 +23,7 @@ import (
 // printer renders validation messages in English.
 var printer = message.NewPrinter(language.English)
 
-//go:generate go tool go-jsonschema --package gen --tags json,yaml --only-models --struct-name-from-title --capitalization ID,URL,SHA256 --output gen/types.go --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config.v1.json=Config --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/error.v1.json=ErrorBody --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/status.v1.json=Status --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version.v1.json=DatasetVersion --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/init-result.v1.json=InitResult --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/config-validation.v1.json=ConfigValidation --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/doctor-report.v1.json=DoctorReport --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/migration-result.v1.json=MigrationResult --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-version-list.v1.json=DatasetVersionList --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/dataset-check.v1.json=DatasetCheck --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/logs.v1.json=Logs --schema-root-type https://github.com/Bankole2000/starpath/packages/contracts/schemas/down-result.v1.json=DownResult schemas/config.v1.json schemas/error.v1.json schemas/status.v1.json schemas/dataset-version.v1.json schemas/init-result.v1.json schemas/config-validation.v1.json schemas/doctor-report.v1.json schemas/migration-result.v1.json schemas/dataset-version-list.v1.json schemas/dataset-check.v1.json schemas/logs.v1.json schemas/down-result.v1.json
+//go:generate go run ./internal/gentypes -schemas schemas -out gen/types.go
 //go:generate go run ./internal/generrors -in errors.json -go gen/errors.go -md errors.md
 
 // Schema file names.
@@ -38,10 +40,47 @@ const (
 	SchemaDatasetCheck       = "dataset-check.v1.json"
 	SchemaLogs               = "logs.v1.json"
 	SchemaDownResult         = "down-result.v1.json"
+
+	// M2: gateway identity API (openapi/gateway.v1.yaml).
+	SchemaScope             = "scope.v1.json"
+	SchemaApplication       = "application.v1.json"
+	SchemaApplicationList   = "application-list.v1.json"
+	SchemaApplicationCreate = "application-create.v1.json"
+	SchemaApplicationUpdate = "application-update.v1.json"
+	SchemaAgent             = "agent.v1.json"
+	SchemaAgentList         = "agent-list.v1.json"
+	SchemaAgentCreate       = "agent-create.v1.json"
+	SchemaAgentUpdate       = "agent-update.v1.json"
+	SchemaCredential        = "credential.v1.json"        //nolint:gosec // a schema file name, not a credential
+	SchemaCredentialList    = "credential-list.v1.json"   //nolint:gosec // a schema file name, not a credential
+	SchemaCredentialCreate  = "credential-create.v1.json" //nolint:gosec // a schema file name, not a credential
+	SchemaIssuedCredential  = "issued-credential.v1.json" //nolint:gosec // a schema file name, not a credential
+	SchemaAuditRecord       = "audit-record.v1.json"
+	SchemaAuditRecordList   = "audit-record-list.v1.json"
+	SchemaWhoami            = "whoami.v1.json"
 )
+
+// OperatorOnlyScopes are held only by operators and never granted to an application or agent
+// (docs/ROADMAP.md, M2 wave contract). Every scope is a value of gen.Scope (scope.v1.json).
+var OperatorOnlyScopes = []gen.Scope{gen.ScopeApprovalsDecide}
 
 //go:embed schemas/*.json
 var schemaFiles embed.FS
+
+// OpenAPI document file names (openapi/).
+const (
+	// OpenAPIGateway is the gateway's REST API (docs/ROADMAP.md, M2 wave contract).
+	OpenAPIGateway = "gateway.v1.yaml"
+)
+
+//go:embed openapi/*.yaml
+var openapiFiles embed.FS
+
+// OpenAPI returns the raw text of an embedded OpenAPI document, e.g. for the gateway to serve.
+// Its schema references point to "../schemas/<name>".
+func OpenAPI(name string) ([]byte, error) {
+	return openapiFiles.ReadFile("openapi/" + name)
+}
 
 // SchemaBaseURL is the prefix of every schema's $id.
 const SchemaBaseURL = "https://github.com/Bankole2000/starpath/packages/contracts/schemas/"

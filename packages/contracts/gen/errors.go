@@ -49,39 +49,62 @@ const (
 	ErrDatasetAlreadyImported ErrorCode = "DATASET_ALREADY_IMPORTED"
 	// ErrDatasetNotFound: No dataset version has this ID.
 	ErrDatasetNotFound ErrorCode = "DATASET_NOT_FOUND"
+	// ErrAuthUnauthenticated: The request has no valid credential.
+	ErrAuthUnauthenticated ErrorCode = "AUTH_UNAUTHENTICATED"
+	// ErrAuthForbidden: The credential does not allow this operation.
+	ErrAuthForbidden ErrorCode = "AUTH_FORBIDDEN"
+	// ErrNotFound: The resource was not found.
+	ErrNotFound ErrorCode = "NOT_FOUND"
+	// ErrValidationFailed: The request is not valid.
+	ErrValidationFailed ErrorCode = "VALIDATION_FAILED"
+	// ErrConflict: The request conflicts with the current state.
+	ErrConflict ErrorCode = "CONFLICT"
+	// ErrRateLimited: Too many requests for this credential.
+	ErrRateLimited ErrorCode = "RATE_LIMITED"
+	// ErrDependencyUnavailable: A service this request needs is unavailable.
+	ErrDependencyUnavailable ErrorCode = "DEPENDENCY_UNAVAILABLE"
 )
 
 // ErrorInfo is the registry entry of an error code.
 type ErrorInfo struct {
 	Code     ErrorCode
 	ExitCode int
-	Message  string
-	Hint     string
+	// HTTPStatus is the status HTTP servers answer with; 0 if the code is not returned over HTTP.
+	HTTPStatus int
+	Message    string
+	Hint       string
 }
 
 // Errors lists every error code, keyed by code.
 var Errors = map[ErrorCode]ErrorInfo{
-	ErrInternal:                {Code: ErrInternal, ExitCode: 1, Message: "An unexpected error occurred.", Hint: "Run again with --verbose and report the output if it keeps happening."},
-	ErrUsageInvalid:            {Code: ErrUsageInvalid, ExitCode: 2, Message: "The command, a flag or an argument is not valid.", Hint: "Run the command with --help to see its usage."},
-	ErrConfigNotFound:          {Code: ErrConfigNotFound, ExitCode: 2, Message: "The configuration file was not found.", Hint: "Run `starpath init`, or pass --config with the path of starpath.yaml."},
-	ErrConfigInvalid:           {Code: ErrConfigInvalid, ExitCode: 2, Message: "The configuration is not valid.", Hint: "Fix each setting listed in details.problems, then run `starpath config validate`."},
-	ErrDeploymentExists:        {Code: ErrDeploymentExists, ExitCode: 1, Message: "A deployment already exists in this folder.", Hint: "Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept)."},
-	ErrDockerUnavailable:       {Code: ErrDockerUnavailable, ExitCode: 3, Message: "Docker is not installed or not running.", Hint: "Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`."},
-	ErrComposeUnavailable:      {Code: ErrComposeUnavailable, ExitCode: 3, Message: "Docker Compose v2 is not available.", Hint: "Install the Docker Compose v2 plugin so that `docker compose version` works."},
-	ErrHostCheckFailed:         {Code: ErrHostCheckFailed, ExitCode: 1, Message: "The host does not meet a requirement.", Hint: "Fix each problem `starpath doctor` lists, then run it again."},
-	ErrServiceUnhealthy:        {Code: ErrServiceUnhealthy, ExitCode: 4, Message: "A service is not healthy.", Hint: "Run `starpath status` to see which checks fail and `starpath logs <service>` for details."},
-	ErrDatabaseUnavailable:     {Code: ErrDatabaseUnavailable, ExitCode: 4, Message: "The database is not reachable.", Hint: "Run `starpath status` and check the postgres service."},
-	ErrRedisUnavailable:        {Code: ErrRedisUnavailable, ExitCode: 4, Message: "Redis is not reachable.", Hint: "Run `starpath status` and check the redis service."},
-	ErrMigrationFailed:         {Code: ErrMigrationFailed, ExitCode: 1, Message: "A database migration failed.", Hint: "Check `starpath logs pipeline`; the database is left at the last migration that succeeded."},
-	ErrApprovalRequired:        {Code: ErrApprovalRequired, ExitCode: 5, Message: "This operation needs a human approval before it runs.", Hint: "Ask an operator to approve the request listed in details.approvalRequest (from M2)."},
-	ErrTimeout:                 {Code: ErrTimeout, ExitCode: 6, Message: "The operation did not finish in time.", Hint: "Run it again with a longer --timeout, or check `starpath status`."},
-	ErrInterrupted:             {Code: ErrInterrupted, ExitCode: 130, Message: "The operation was interrupted.", Hint: "Run it again; operations that write data leave nothing partial behind."},
-	ErrDatasetDownloadFailed:   {Code: ErrDatasetDownloadFailed, ExitCode: 1, Message: "The dataset could not be downloaded.", Hint: "Check the source URL and the network; downloads resume where they stopped."},
-	ErrDatasetChecksumMismatch: {Code: ErrDatasetChecksumMismatch, ExitCode: 1, Message: "The dataset does not match its published checksum.", Hint: "Download it again, or check that the checksum URL belongs to the same extract."},
-	ErrDatasetInvalid:          {Code: ErrDatasetInvalid, ExitCode: 1, Message: "The dataset file is not a readable OSM PBF file.", Hint: "Check that the source URL points to a .osm.pbf extract and that the download is complete."},
-	ErrDatasetEmpty:            {Code: ErrDatasetEmpty, ExitCode: 1, Message: "The dataset contains no map data.", Hint: "Check that the extract covers the intended region."},
-	ErrDatasetAlreadyImported:  {Code: ErrDatasetAlreadyImported, ExitCode: 1, Message: "This dataset has already been imported.", Hint: "Use the existing version shown in details.id, or pass --if-absent to treat this as success."},
-	ErrDatasetNotFound:         {Code: ErrDatasetNotFound, ExitCode: 1, Message: "No dataset version has this ID.", Hint: "Run `starpath data versions` to list the dataset versions."},
+	ErrInternal:                {Code: ErrInternal, ExitCode: 1, HTTPStatus: 500, Message: "An unexpected error occurred.", Hint: "Run again with --verbose and report the output if it keeps happening."},
+	ErrUsageInvalid:            {Code: ErrUsageInvalid, ExitCode: 2, HTTPStatus: 0, Message: "The command, a flag or an argument is not valid.", Hint: "Run the command with --help to see its usage."},
+	ErrConfigNotFound:          {Code: ErrConfigNotFound, ExitCode: 2, HTTPStatus: 0, Message: "The configuration file was not found.", Hint: "Run `starpath init`, or pass --config with the path of starpath.yaml."},
+	ErrConfigInvalid:           {Code: ErrConfigInvalid, ExitCode: 2, HTTPStatus: 0, Message: "The configuration is not valid.", Hint: "Fix each setting listed in details.problems, then run `starpath config validate`."},
+	ErrDeploymentExists:        {Code: ErrDeploymentExists, ExitCode: 1, HTTPStatus: 0, Message: "A deployment already exists in this folder.", Hint: "Choose another folder, or pass --force to overwrite its configuration (generated secrets are kept)."},
+	ErrDockerUnavailable:       {Code: ErrDockerUnavailable, ExitCode: 3, HTTPStatus: 0, Message: "Docker is not installed or not running.", Hint: "Install Docker Engine (or Docker Desktop) and start it, then run `starpath doctor`."},
+	ErrComposeUnavailable:      {Code: ErrComposeUnavailable, ExitCode: 3, HTTPStatus: 0, Message: "Docker Compose v2 is not available.", Hint: "Install the Docker Compose v2 plugin so that `docker compose version` works."},
+	ErrHostCheckFailed:         {Code: ErrHostCheckFailed, ExitCode: 1, HTTPStatus: 0, Message: "The host does not meet a requirement.", Hint: "Fix each problem `starpath doctor` lists, then run it again."},
+	ErrServiceUnhealthy:        {Code: ErrServiceUnhealthy, ExitCode: 4, HTTPStatus: 0, Message: "A service is not healthy.", Hint: "Run `starpath status` to see which checks fail and `starpath logs <service>` for details."},
+	ErrDatabaseUnavailable:     {Code: ErrDatabaseUnavailable, ExitCode: 4, HTTPStatus: 0, Message: "The database is not reachable.", Hint: "Run `starpath status` and check the postgres service."},
+	ErrRedisUnavailable:        {Code: ErrRedisUnavailable, ExitCode: 4, HTTPStatus: 0, Message: "Redis is not reachable.", Hint: "Run `starpath status` and check the redis service."},
+	ErrMigrationFailed:         {Code: ErrMigrationFailed, ExitCode: 1, HTTPStatus: 0, Message: "A database migration failed.", Hint: "Check `starpath logs pipeline`; the database is left at the last migration that succeeded."},
+	ErrApprovalRequired:        {Code: ErrApprovalRequired, ExitCode: 5, HTTPStatus: 0, Message: "This operation needs a human approval before it runs.", Hint: "Ask an operator to approve the request listed in details.approvalRequest (from M2)."},
+	ErrTimeout:                 {Code: ErrTimeout, ExitCode: 6, HTTPStatus: 504, Message: "The operation did not finish in time.", Hint: "Run it again with a longer --timeout, or check `starpath status`."},
+	ErrInterrupted:             {Code: ErrInterrupted, ExitCode: 130, HTTPStatus: 0, Message: "The operation was interrupted.", Hint: "Run it again; operations that write data leave nothing partial behind."},
+	ErrDatasetDownloadFailed:   {Code: ErrDatasetDownloadFailed, ExitCode: 1, HTTPStatus: 0, Message: "The dataset could not be downloaded.", Hint: "Check the source URL and the network; downloads resume where they stopped."},
+	ErrDatasetChecksumMismatch: {Code: ErrDatasetChecksumMismatch, ExitCode: 1, HTTPStatus: 0, Message: "The dataset does not match its published checksum.", Hint: "Download it again, or check that the checksum URL belongs to the same extract."},
+	ErrDatasetInvalid:          {Code: ErrDatasetInvalid, ExitCode: 1, HTTPStatus: 0, Message: "The dataset file is not a readable OSM PBF file.", Hint: "Check that the source URL points to a .osm.pbf extract and that the download is complete."},
+	ErrDatasetEmpty:            {Code: ErrDatasetEmpty, ExitCode: 1, HTTPStatus: 0, Message: "The dataset contains no map data.", Hint: "Check that the extract covers the intended region."},
+	ErrDatasetAlreadyImported:  {Code: ErrDatasetAlreadyImported, ExitCode: 1, HTTPStatus: 0, Message: "This dataset has already been imported.", Hint: "Use the existing version shown in details.id, or pass --if-absent to treat this as success."},
+	ErrDatasetNotFound:         {Code: ErrDatasetNotFound, ExitCode: 1, HTTPStatus: 0, Message: "No dataset version has this ID.", Hint: "Run `starpath data versions` to list the dataset versions."},
+	ErrAuthUnauthenticated:     {Code: ErrAuthUnauthenticated, ExitCode: 1, HTTPStatus: 401, Message: "The request has no valid credential.", Hint: "Send a current credential as `Authorization: Bearer <credential>`; it may be missing, unknown, expired or revoked."},
+	ErrAuthForbidden:           {Code: ErrAuthForbidden, ExitCode: 1, HTTPStatus: 403, Message: "The credential does not allow this operation.", Hint: "Ask an operator for a credential with the scope listed in details.requiredScope."},
+	ErrNotFound:                {Code: ErrNotFound, ExitCode: 1, HTTPStatus: 404, Message: "The resource was not found.", Hint: "Check the ID; you can only see your own application's resources."},
+	ErrValidationFailed:        {Code: ErrValidationFailed, ExitCode: 1, HTTPStatus: 400, Message: "The request is not valid.", Hint: "Fix each field listed in details.problems and send it again."},
+	ErrConflict:                {Code: ErrConflict, ExitCode: 1, HTTPStatus: 409, Message: "The request conflicts with the current state.", Hint: "Read details for what conflicts, e.g. a name that is already taken."},
+	ErrRateLimited:             {Code: ErrRateLimited, ExitCode: 1, HTTPStatus: 429, Message: "Too many requests for this credential.", Hint: "Wait for the number of seconds in the Retry-After header, then send it again."},
+	ErrDependencyUnavailable:   {Code: ErrDependencyUnavailable, ExitCode: 4, HTTPStatus: 503, Message: "A service this request needs is unavailable.", Hint: "Try again shortly; operators can run `starpath status` to see which service is down."},
 }
 
 // ExitCodes documents every process exit code.

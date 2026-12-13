@@ -4,6 +4,130 @@ package gen
 
 import "time"
 
+// An action name, `<resource>.<verb>`, e.g. `credentials.revoke`.
+type Action string
+
+// A registered AI agent (R-06).
+type Agent struct {
+	// ApprovalPolicy corresponds to the JSON schema field "approvalPolicy".
+	ApprovalPolicy ApprovalPolicy `json:"approvalPolicy" yaml:"approvalPolicy"`
+
+	// CreatedAt corresponds to the JSON schema field "createdAt".
+	CreatedAt time.Time `json:"createdAt" yaml:"createdAt"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id" yaml:"id"`
+
+	// Name, unique within its owner.
+	Name string `json:"name" yaml:"name"`
+
+	// The application that owns the agent; absent for an agent the operator owns.
+	OwnerApplicationID *string `json:"ownerApplicationId,omitempty,omitzero" yaml:"ownerApplicationId,omitempty"`
+
+	// Scopes this agent's credentials may carry.
+	Scopes []Scope `json:"scopes" yaml:"scopes"`
+}
+
+// `POST /v1/agents` request body.
+type AgentCreate struct {
+	// ApprovalPolicy corresponds to the JSON schema field "approvalPolicy".
+	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty,omitzero" yaml:"approvalPolicy,omitempty"`
+
+	// Name, unique within its owner.
+	Name string `json:"name" yaml:"name"`
+
+	// The application that owns the agent; absent for an agent the operator owns.
+	OwnerApplicationID *string `json:"ownerApplicationId,omitempty,omitzero" yaml:"ownerApplicationId,omitempty"`
+
+	// Scopes this agent's credentials may carry (default none).
+	Scopes []Scope `json:"scopes,omitempty,omitzero" yaml:"scopes,omitempty"`
+}
+
+// `GET /v1/agents`: one page of agents, oldest first.
+type AgentList struct {
+	// The agents the caller may see.
+	Items []Agent `json:"items" yaml:"items"`
+
+	// Pass as `cursor` to get the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty,omitzero" yaml:"nextCursor,omitempty"`
+}
+
+// `PATCH /v1/agents/{id}` request body. Changes apply from the next request.
+type AgentUpdate struct {
+	// ApprovalPolicy corresponds to the JSON schema field "approvalPolicy".
+	ApprovalPolicy *ApprovalPolicy `json:"approvalPolicy,omitempty,omitzero" yaml:"approvalPolicy,omitempty"`
+
+	// Replaces the scopes.
+	Scopes []Scope `json:"scopes,omitempty,omitzero" yaml:"scopes,omitempty"`
+}
+
+// A registered internal application (R-05).
+type Application struct {
+	// Scopes this application's credentials may carry.
+	Capabilities []Scope `json:"capabilities" yaml:"capabilities"`
+
+	// CreatedAt corresponds to the JSON schema field "createdAt".
+	CreatedAt time.Time `json:"createdAt" yaml:"createdAt"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id" yaml:"id"`
+
+	// Unique name: lower case letters, digits and hyphens, starting with a letter.
+	Name string `json:"name" yaml:"name"`
+
+	// RateLimit corresponds to the JSON schema field "rateLimit".
+	RateLimit *RateLimit `json:"rateLimit,omitempty,omitzero" yaml:"rateLimit,omitempty"`
+
+	// `suspended` and `retired` applications' credentials are refused.
+	Status ApplicationStatus `json:"status" yaml:"status"`
+}
+
+// `POST /v1/applications` request body.
+type ApplicationCreate struct {
+	// Scopes this application's credentials may carry (default none).
+	Capabilities []Scope `json:"capabilities,omitempty,omitzero" yaml:"capabilities,omitempty"`
+
+	// Unique name: lower case letters, digits and hyphens, starting with a letter.
+	Name string `json:"name" yaml:"name"`
+
+	// RateLimit corresponds to the JSON schema field "rateLimit".
+	RateLimit *RateLimit `json:"rateLimit,omitempty,omitzero" yaml:"rateLimit,omitempty"`
+}
+
+// `GET /v1/applications`: one page of applications, oldest first.
+type ApplicationList struct {
+	// The applications the caller may see.
+	Items []Application `json:"items" yaml:"items"`
+
+	// Pass as `cursor` to get the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty,omitzero" yaml:"nextCursor,omitempty"`
+}
+
+type ApplicationStatus string
+
+const ApplicationStatusActive ApplicationStatus = "active"
+const ApplicationStatusRetired ApplicationStatus = "retired"
+const ApplicationStatusSuspended ApplicationStatus = "suspended"
+
+// `PATCH /v1/applications/{id}` request body: the settings to change. Changes
+// apply from the next request.
+type ApplicationUpdate struct {
+	// Replaces the capabilities.
+	Capabilities []Scope `json:"capabilities,omitempty,omitzero" yaml:"capabilities,omitempty"`
+
+	// RateLimit corresponds to the JSON schema field "rateLimit".
+	RateLimit *RateLimit `json:"rateLimit,omitempty,omitzero" yaml:"rateLimit,omitempty"`
+
+	// `suspended` and `retired` applications' credentials are refused.
+	Status *ApplicationUpdateStatus `json:"status,omitempty,omitzero" yaml:"status,omitempty"`
+}
+
+type ApplicationUpdateStatus string
+
+const ApplicationUpdateStatusActive ApplicationUpdateStatus = "active"
+const ApplicationUpdateStatusRetired ApplicationUpdateStatus = "retired"
+const ApplicationUpdateStatusSuspended ApplicationUpdateStatus = "suspended"
+
 type AppliedMigration struct {
 	// Name corresponds to the JSON schema field "name".
 	Name string `json:"name" yaml:"name"`
@@ -12,8 +136,82 @@ type AppliedMigration struct {
 	Version int `json:"version" yaml:"version"`
 }
 
-// A deployment's starpath.yaml (docs/ROADMAP.md, M1 wave contract). Secrets never
-// appear here: they live in the secrets/ folder beside it.
+// Actions this agent may only request, never run: each needs an operator's
+// approval (BR-003).
+type ApprovalPolicy struct {
+	// Require corresponds to the JSON schema field "require".
+	Require []Action `json:"require,omitempty,omitzero" yaml:"require,omitempty"`
+}
+
+// One audit record (R-08): append-only.
+type AuditRecord struct {
+	// An action name, `<resource>.<verb>`, e.g. `credentials.revoke`.
+	Action string `json:"action" yaml:"action"`
+
+	// ApplicationID corresponds to the JSON schema field "applicationId".
+	ApplicationID *string `json:"applicationId,omitempty,omitzero" yaml:"applicationId,omitempty"`
+
+	// At corresponds to the JSON schema field "at".
+	At time.Time `json:"at" yaml:"at"`
+
+	// Action-specific facts; never secrets.
+	Details AuditRecordDetails `json:"details" yaml:"details"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID int `json:"id" yaml:"id"`
+
+	// Interface corresponds to the JSON schema field "interface".
+	Interface AuditRecordInterface `json:"interface" yaml:"interface"`
+
+	// PrincipalID corresponds to the JSON schema field "principalId".
+	PrincipalID string `json:"principalId" yaml:"principalId"`
+
+	// PrincipalType corresponds to the JSON schema field "principalType".
+	PrincipalType AuditRecordPrincipalType `json:"principalType" yaml:"principalType"`
+
+	// RequestID corresponds to the JSON schema field "requestId".
+	RequestID *string `json:"requestId,omitempty,omitzero" yaml:"requestId,omitempty"`
+
+	// Result corresponds to the JSON schema field "result".
+	Result AuditRecordResult `json:"result" yaml:"result"`
+
+	// What the action was on, e.g. `credential:<id>`.
+	Target *string `json:"target,omitempty,omitzero" yaml:"target,omitempty"`
+}
+
+// Action-specific facts; never secrets.
+type AuditRecordDetails map[string]interface{}
+
+type AuditRecordInterface string
+
+const AuditRecordInterfaceCli AuditRecordInterface = "cli"
+const AuditRecordInterfaceMcp AuditRecordInterface = "mcp"
+const AuditRecordInterfaceRest AuditRecordInterface = "rest"
+
+// `GET /v1/audit`: one page of audit records, newest first.
+type AuditRecordList struct {
+	// Matching audit records.
+	Items []AuditRecord `json:"items" yaml:"items"`
+
+	// Pass as `cursor` to get the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty,omitzero" yaml:"nextCursor,omitempty"`
+}
+
+type AuditRecordPrincipalType string
+
+const AuditRecordPrincipalTypeAgent AuditRecordPrincipalType = "agent"
+const AuditRecordPrincipalTypeApplication AuditRecordPrincipalType = "application"
+const AuditRecordPrincipalTypeOperator AuditRecordPrincipalType = "operator"
+
+type AuditRecordResult string
+
+const AuditRecordResultDenied AuditRecordResult = "denied"
+const AuditRecordResultFailed AuditRecordResult = "failed"
+const AuditRecordResultOk AuditRecordResult = "ok"
+const AuditRecordResultPending AuditRecordResult = "pending"
+
+// A deployment's starpath.yaml (docs/ROADMAP.md, M1 and M2 wave contracts).
+// Secrets never appear here: they live in the secrets/ folder beside it.
 type Config struct {
 	// Dataset corresponds to the JSON schema field "dataset".
 	Dataset *ConfigDataset `json:"dataset,omitempty,omitzero" yaml:"dataset,omitempty"`
@@ -21,8 +219,14 @@ type Config struct {
 	// Deployment corresponds to the JSON schema field "deployment".
 	Deployment ConfigDeployment `json:"deployment" yaml:"deployment"`
 
+	// Gateway corresponds to the JSON schema field "gateway".
+	Gateway *ConfigGateway `json:"gateway,omitempty,omitzero" yaml:"gateway,omitempty"`
+
 	// Logging corresponds to the JSON schema field "logging".
 	Logging *ConfigLogging `json:"logging,omitempty,omitzero" yaml:"logging,omitempty"`
+
+	// Mcp corresponds to the JSON schema field "mcp".
+	Mcp *ConfigMcp `json:"mcp,omitempty,omitzero" yaml:"mcp,omitempty"`
 
 	// Network corresponds to the JSON schema field "network".
 	Network *ConfigNetwork `json:"network,omitempty,omitzero" yaml:"network,omitempty"`
@@ -58,6 +262,19 @@ type ConfigDeployment struct {
 	Name string `json:"name" yaml:"name"`
 }
 
+type ConfigGateway struct {
+	// Browser origins allowed to call the gateway (GATEWAY_CORS_ORIGINS).
+	CorsOrigins []string `json:"corsOrigins,omitempty,omitzero" yaml:"corsOrigins,omitempty"`
+
+	// Gateway container image, pinned by tag or digest. Default: the image of the
+	// CLI's version.
+	Image *string `json:"image,omitempty,omitzero" yaml:"image,omitempty"`
+
+	// Host port the gateway publishes on network.bindAddress: the only published port
+	// (FR-032).
+	Port int `json:"port,omitempty,omitzero" yaml:"port,omitempty"`
+}
+
 type ConfigLogging struct {
 	// Level corresponds to the JSON schema field "level".
 	Level ConfigLoggingLevel `json:"level,omitempty,omitzero" yaml:"level,omitempty"`
@@ -69,6 +286,13 @@ const ConfigLoggingLevelDebug ConfigLoggingLevel = "debug"
 const ConfigLoggingLevelError ConfigLoggingLevel = "error"
 const ConfigLoggingLevelInfo ConfigLoggingLevel = "info"
 const ConfigLoggingLevelWarn ConfigLoggingLevel = "warn"
+
+type ConfigMcp struct {
+	// MCP server container image, pinned by tag or digest. Default: the image of the
+	// CLI's version. It listens only on the private network; clients reach it through
+	// the gateway's /mcp.
+	Image *string `json:"image,omitempty,omitzero" yaml:"image,omitempty"`
+}
 
 type ConfigNetwork struct {
 	// Host address that published ports bind to. Keep 127.0.0.1 unless a reverse
@@ -105,6 +329,70 @@ type ConfigValidation struct {
 	// Valid corresponds to the JSON schema field "valid".
 	Valid bool `json:"valid" yaml:"valid"`
 }
+
+// A credential (R-07) without its secret. The secret is shown once, in the
+// IssuedCredential that creates it.
+type Credential struct {
+	// Absent: never expires (the bootstrap operator credential only).
+	ExpiresAt *time.Time `json:"expiresAt,omitempty,omitzero" yaml:"expiresAt,omitempty"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id" yaml:"id"`
+
+	// LastUsedAt corresponds to the JSON schema field "lastUsedAt".
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty,omitzero" yaml:"lastUsedAt,omitempty"`
+
+	// Public part of the credential, shown in lists to recognise it.
+	Prefix string `json:"prefix" yaml:"prefix"`
+
+	// PrincipalID corresponds to the JSON schema field "principalId".
+	PrincipalID string `json:"principalId" yaml:"principalId"`
+
+	// PrincipalType corresponds to the JSON schema field "principalType".
+	PrincipalType CredentialPrincipalType `json:"principalType" yaml:"principalType"`
+
+	// RevokedAt corresponds to the JSON schema field "revokedAt".
+	RevokedAt *time.Time `json:"revokedAt,omitempty,omitzero" yaml:"revokedAt,omitempty"`
+
+	// What the credential allows.
+	Scopes []Scope `json:"scopes" yaml:"scopes"`
+}
+
+// `POST /v1/credentials` request body: a credential for an application or an
+// agent. Its scopes must be a subset of the principal's capabilities or scopes.
+type CredentialCreate struct {
+	// Default: now plus CREDENTIAL_DEFAULT_TTL_DAYS (90).
+	ExpiresAt *time.Time `json:"expiresAt,omitempty,omitzero" yaml:"expiresAt,omitempty"`
+
+	// PrincipalID corresponds to the JSON schema field "principalId".
+	PrincipalID string `json:"principalId" yaml:"principalId"`
+
+	// PrincipalType corresponds to the JSON schema field "principalType".
+	PrincipalType CredentialCreatePrincipalType `json:"principalType" yaml:"principalType"`
+
+	// What the credential allows.
+	Scopes []Scope `json:"scopes" yaml:"scopes"`
+}
+
+type CredentialCreatePrincipalType string
+
+const CredentialCreatePrincipalTypeAgent CredentialCreatePrincipalType = "agent"
+const CredentialCreatePrincipalTypeApplication CredentialCreatePrincipalType = "application"
+
+// `GET /v1/credentials`: one page of credentials, newest first.
+type CredentialList struct {
+	// The credentials the caller may see.
+	Items []Credential `json:"items" yaml:"items"`
+
+	// Pass as `cursor` to get the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty,omitzero" yaml:"nextCursor,omitempty"`
+}
+
+type CredentialPrincipalType string
+
+const CredentialPrincipalTypeAgent CredentialPrincipalType = "agent"
+const CredentialPrincipalTypeApplication CredentialPrincipalType = "application"
+const CredentialPrincipalTypeOperator CredentialPrincipalType = "operator"
 
 // Output of `pipeline data validate <id>` (API-005): the stored file checked again
 // against its recorded checksum, then read again as a PBF file.
@@ -300,6 +588,17 @@ const InitResultFilesElemActionCreated InitResultFilesElemAction = "created"
 const InitResultFilesElemActionKept InitResultFilesElemAction = "kept"
 const InitResultFilesElemActionOverwritten InitResultFilesElemAction = "overwritten"
 
+// `POST /v1/credentials` response: the new credential and its secret, shown this
+// once and stored only as a hash.
+type IssuedCredential struct {
+	// Credential corresponds to the JSON schema field "credential".
+	Credential Credential `json:"credential" yaml:"credential"`
+
+	// The whole credential to send as `Authorization: Bearer <secret>`:
+	// `sp_<kind>_<prefix>_<secret>`.
+	Secret string `json:"secret" yaml:"secret"`
+}
+
 // Output of `starpath logs <service> --json` (without --follow): the service's
 // recent log lines. Structured (JSON) lines are passed through as objects; other
 // lines are wrapped as { "text": "…" }.
@@ -323,6 +622,29 @@ type MigrationResult struct {
 	// Schema version after the run (0 for an empty database).
 	Version int `json:"version" yaml:"version"`
 }
+
+// Per-credential token bucket. Missing values use RATE_LIMIT_DEFAULT_RPS (50) and
+// RATE_LIMIT_DEFAULT_BURST (100).
+type RateLimit struct {
+	// Requests allowed at once.
+	Burst *int `json:"burst,omitempty,omitzero" yaml:"burst,omitempty"`
+
+	// Requests per second, sustained.
+	Rps *int `json:"rps,omitempty,omitzero" yaml:"rps,omitempty"`
+}
+
+type Scope string
+
+const ScopeAgentsRead Scope = "agents:read"
+const ScopeAgentsWrite Scope = "agents:write"
+const ScopeApprovalsDecide Scope = "approvals:decide"
+const ScopeAppsRead Scope = "apps:read"
+const ScopeAppsWrite Scope = "apps:write"
+const ScopeAuditRead Scope = "audit:read"
+const ScopeCredentialsRevoke Scope = "credentials:revoke"
+const ScopeCredentialsWrite Scope = "credentials:write"
+const ScopeHealthRead Scope = "health:read"
+const ScopeMetricsRead Scope = "metrics:read"
 
 type ServiceHealth string
 
@@ -373,3 +695,42 @@ type Status struct {
 	// Services corresponds to the JSON schema field "services".
 	Services []ServiceStatus `json:"services" yaml:"services"`
 }
+
+// `GET /v1/whoami`: the caller's principal and what its credential allows.
+type Whoami struct {
+	// The application whose data the caller sees; absent for operators and
+	// operator-owned agents.
+	ApplicationID *string `json:"applicationId,omitempty,omitzero" yaml:"applicationId,omitempty"`
+
+	// Credential corresponds to the JSON schema field "credential".
+	Credential WhoamiCredential `json:"credential" yaml:"credential"`
+
+	// Name corresponds to the JSON schema field "name".
+	Name *string `json:"name,omitempty,omitzero" yaml:"name,omitempty"`
+
+	// PrincipalID corresponds to the JSON schema field "principalId".
+	PrincipalID string `json:"principalId" yaml:"principalId"`
+
+	// PrincipalType corresponds to the JSON schema field "principalType".
+	PrincipalType WhoamiPrincipalType `json:"principalType" yaml:"principalType"`
+
+	// The credential's scopes.
+	Scopes []Scope `json:"scopes" yaml:"scopes"`
+}
+
+type WhoamiCredential struct {
+	// ExpiresAt corresponds to the JSON schema field "expiresAt".
+	ExpiresAt *time.Time `json:"expiresAt,omitempty,omitzero" yaml:"expiresAt,omitempty"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id" yaml:"id"`
+
+	// Public part of the credential, shown in lists to recognise it.
+	Prefix string `json:"prefix" yaml:"prefix"`
+}
+
+type WhoamiPrincipalType string
+
+const WhoamiPrincipalTypeAgent WhoamiPrincipalType = "agent"
+const WhoamiPrincipalTypeApplication WhoamiPrincipalType = "application"
+const WhoamiPrincipalTypeOperator WhoamiPrincipalType = "operator"

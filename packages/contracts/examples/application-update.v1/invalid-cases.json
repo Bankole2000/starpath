@@ -1,0 +1,4 @@
+[
+  {"description": "empty", "expectPaths": [""], "document": {}},
+  {"description": "name not changeable", "expectPaths": [""], "document": {"name": "other"}}
+]

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/scope.v1.json",
+  "title": "Scope",
+  "description": "A permission, `<capability>:<verb>` (docs/ROADMAP.md, M2 wave contract). `approvals:decide` is held only by operators and is never granted to an application or agent. Later milestones add scopes.",
+  "type": "string",
+  "enum": [
+    "health:read",
+    "apps:read",
+    "apps:write",
+    "agents:read",
+    "agents:write",
+    "credentials:write",
+    "credentials:revoke",
+    "audit:read",
+    "metrics:read",
+    "approvals:decide"
+  ]
+}

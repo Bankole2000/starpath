@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/agent-update.v1.json",
+  "title": "AgentUpdate",
+  "description": "`PATCH /v1/agents/{id}` request body. Changes apply from the next request.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "scopes": {
+      "description": "Replaces the scopes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "scope.v1.json"
+      }
+    },
+    "approvalPolicy": {
+      "$ref": "agent.v1.json#/$defs/approvalPolicy"
+    }
+  }
+}

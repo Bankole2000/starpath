@@ -28,6 +28,22 @@ var typeFor = map[string]func() any{
 	contracts.SchemaDatasetCheck:       func() any { return &gen.DatasetCheck{} },
 	contracts.SchemaLogs:               func() any { return &gen.Logs{} },
 	contracts.SchemaDownResult:         func() any { return &gen.DownResult{} },
+	contracts.SchemaScope:              func() any { return new(gen.Scope) },
+	contracts.SchemaApplication:        func() any { return new(gen.Application) },
+	contracts.SchemaApplicationList:    func() any { return new(gen.ApplicationList) },
+	contracts.SchemaApplicationCreate:  func() any { return new(gen.ApplicationCreate) },
+	contracts.SchemaApplicationUpdate:  func() any { return new(gen.ApplicationUpdate) },
+	contracts.SchemaAgent:              func() any { return new(gen.Agent) },
+	contracts.SchemaAgentList:          func() any { return new(gen.AgentList) },
+	contracts.SchemaAgentCreate:        func() any { return new(gen.AgentCreate) },
+	contracts.SchemaAgentUpdate:        func() any { return new(gen.AgentUpdate) },
+	contracts.SchemaCredential:         func() any { return new(gen.Credential) },
+	contracts.SchemaCredentialList:     func() any { return new(gen.CredentialList) },
+	contracts.SchemaCredentialCreate:   func() any { return new(gen.CredentialCreate) },
+	contracts.SchemaIssuedCredential:   func() any { return new(gen.IssuedCredential) },
+	contracts.SchemaAuditRecord:        func() any { return new(gen.AuditRecord) },
+	contracts.SchemaAuditRecordList:    func() any { return new(gen.AuditRecordList) },
+	contracts.SchemaWhoami:             func() any { return new(gen.Whoami) },
 }
 
 func TestEverySchemaCompilesAndHasExamples(t *testing.T) {
@@ -173,4 +189,15 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestOperatorOnlyScopesAreScopes(t *testing.T) {
+	if len(contracts.OperatorOnlyScopes) == 0 {
+		t.Fatal("approvals:decide must be operator-only")
+	}
+	for _, s := range contracts.OperatorOnlyScopes {
+		if err := contracts.Validate(contracts.SchemaScope, string(s)); err != nil {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
 }

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/application-list.v1.json",
+  "title": "ApplicationList",
+  "description": "`GET /v1/applications`: one page of applications, oldest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "description": "The applications the caller may see.",
+      "type": "array",
+      "items": {
+        "$ref": "application.v1.json"
+      }
+    },
+    "nextCursor": {
+      "description": "Pass as `cursor` to get the next page; absent on the last page.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

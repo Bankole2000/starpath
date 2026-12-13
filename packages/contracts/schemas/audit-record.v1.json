@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/audit-record.v1.json",
+  "title": "AuditRecord",
+  "description": "One audit record (R-08): append-only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "at",
+    "principalType",
+    "principalId",
+    "interface",
+    "action",
+    "result",
+    "details"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "principalType": {
+      "type": "string",
+      "enum": [
+        "application",
+        "agent",
+        "operator"
+      ]
+    },
+    "principalId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interface": {
+      "type": "string",
+      "enum": [
+        "rest",
+        "mcp",
+        "cli"
+      ]
+    },
+    "action": {
+      "description": "An action name, `<resource>.<verb>`, e.g. `credentials.revoke`.",
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z]+)+$"
+    },
+    "target": {
+      "description": "What the action was on, e.g. `credential:<id>`.",
+      "type": "string"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "denied",
+        "failed",
+        "pending"
+      ]
+    },
+    "applicationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "details": {
+      "description": "Action-specific facts; never secrets.",
+      "type": "object"
+    }
+  }
+}
