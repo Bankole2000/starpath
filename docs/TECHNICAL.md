@@ -1,8 +1,8 @@
 # Technical Specification
 
-Status: In review | Owner: @Bankole2000 | Version: 0.3 | Last updated: 2026-12-11
+Status: In review | Owner: @Bankole2000 | Version: 0.4 | Last updated: 2026-12-13
 References: FEATURES.md, PRD.md, DESIGN.md, [starpath.md](../starpath.md) §3, §4, §10, §11
-<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients" -->
+<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients", ADR-011, "approval_requests", "Credentials:", "core | `authz`", "mcp | `internal/server`", "cli | `internal/remote`" -->
 
 ## Architecture overview
 Starpath is a set of small services in front of established open-source geospatial engines (starpath.md §4). Starpath's own code handles identity, authorization, contracts, dataset versioning, tracking and orchestration; the engines do routing, tiles and geocoding.
@@ -108,7 +108,12 @@ Significant modules within each component. M1 modules are detailed; later ones a
 | core | `errs` | Error type with stable code, message, hint and details; mapping to exit codes and HTTP status | contracts | FR-002 |
 | core | `health` | Dependency checks (PostGIS, Redis, files) and the health report | — | FR-002 |
 | core | `store` | PostgreSQL access (pgx), migrations, tenant-scoped queries | — | FR-003, FR-005 |
-| core | `authz` | Principals, scopes and policy checks shared by every interface (from M2) | store | FR-004, FR-005 |
+| core | `authz` | Principals, scopes and policy checks shared by every interface; credential issue, hashing (argon2id) and verification; rate limits (Redis token bucket per credential) | store | FR-004, FR-005 |
+| core | `audit` | Writes one append-only audit record per privileged action, in the same transaction as the action | store | FR-006 |
+| core | `approvals` | Approval requests: create with a dry-run preview, approve (runs the stored operation exactly once), decline, expire | store, audit | FR-008 |
+| gateway | `cmd/gateway`, `internal/httpapi` | REST `/v1` (M2 wave contract, ROADMAP.md): authentication, rate limits, request IDs, CORS, error mapping, identity, audit and approval endpoints; serves the contracts; proxies `/mcp` to `mcp` | core, contracts | FR-004 to FR-006, FR-009 |
+| mcp | `internal/server` | MCP tools, resources and prompts over Streamable HTTP; each call goes to the gateway with the calling agent's own credential; lists only what the agent's scopes allow | contracts, official MCP Go SDK | FR-007, FR-008 |
+| cli | `internal/remote` | Gateway client from the generated contract types; profiles with credentials in the OS credential store; the local profile of a deployment folder | contracts | FR-004 |
 
 ## Domain and data model
 From the resources in FEATURES.md. M1 creates the tables below; later milestones add theirs in new, additive migrations.
@@ -117,8 +122,10 @@ From the resources in FEATURES.md. M1 creates the tables below; later milestones
 - **applications** (R-05): `id` uuid PK, `name` unique, `status`, `capabilities` text[], `rate_limit` jsonb, `created_at`.
 - **agents** (R-06): `id` uuid PK, `name`, `owner_application_id` nullable FK, `scopes` text[], `approval_policy` jsonb, `created_at`.
 - **credentials** (R-07): `id` uuid PK, `principal_type` (`application`, `agent`, `operator`), `principal_id`, `prefix` unique (shown in lists), `secret_hash` (argon2id), `scopes` text[], `expires_at`, `revoked_at`, `last_used_at`.
+- **approval_requests** (R-09, M2): `id` text PK (`apr_` + 16 hex), `requested_by_type`, `requested_by_id`, `application_id` nullable, `interface`, `action`, `target`, `operation` jsonb (what runs on approval), `preview` jsonb, `status` (`pending`, `approved`, `declined`, `expired`, `failed`), `decided_by`, `decided_at`, `result` jsonb, `created_at`, `expires_at` (`APPROVAL_TTL_HOURS`, default 24). Application-owned rows are isolated like the other tables.
 - **audit_records** (R-08): `id` bigint identity, `at`, `principal_type`, `principal_id`, `interface`, `action`, `target`, `result`, `application_id` nullable, `request_id`, `details` jsonb. Append-only: the application database role has INSERT and SELECT only.
 - **Isolation** (ADR-007): every application-owned table has `application_id NOT NULL`, and row-level security policies restrict rows to `current_setting('starpath.application_id')`, set per transaction by `core/store`. Cache keys are prefixed `app:<application_id>:`. Tests check cross-application access on every table (FR-005).
+- **Credentials:** `sp_<kind>_<prefix>_<secret>`, where kind is `app`, `agt` or `op`, prefix is 8 lowercase alphanumerics (stored, shown in lists) and secret 32 random bytes in base64url (shown once, stored as an argon2id hash). Every request looks the credential up by prefix, so revocation and expiry apply from the next request; only the argon2id check may be cached in memory.
 - **Roles and permissions:** principals are operators, applications and agents. Scopes follow `<capability>:<verb>` (e.g. `route:read`, `datasets:write`, `apps:admin`); the coverage matrix in FEATURES.md is the starting point for the scope list, written down in M2.
 
 ## API and integrations
@@ -132,6 +139,8 @@ The REST API arrives in M2. In M1 the interfaces are the CLI and the pipeline co
 | API-004 | `pipeline data versions` | none → list of dataset versions | Local only | FR-003 |
 | API-005 | `pipeline data validate <id>` | dataset version ID → validation result | Local only; `DATASET_NOT_FOUND`, `DATASET_CHECKSUM_MISMATCH` | FR-003 |
 | API-006 | `GET /healthz` (each server app, from M2) | none → health report | Unauthenticated, private network only; no internal detail | FR-002 |
+| API-007 | Gateway REST `/v1` (M2) | Identity, audit, approvals, health, meta and contract documents: the endpoints in the M2 wave contract (ROADMAP.md); `openapi/gateway.v1.yaml` is the source of truth | Bearer credential; scopes per endpoint; errors per Error handling | FR-004 to FR-006, FR-008, FR-009 |
+| API-008 | MCP (M2): Streamable HTTP at the gateway's `/mcp`; stdio through `starpath mcp serve` | Tools, resources and prompts in `mcp/tools.v1.json` | The calling agent's bearer credential; tools outside its scopes are not listed | FR-007, FR-008 |
 
 External integrations: OSM extract downloads (e.g. Geofabrik mirrors) over HTTPS, with configurable URLs, timeouts (`DATASET_DOWNLOAD_TIMEOUT`, default 2 h), resume and checksum verification. No other external service is needed at runtime.
 
@@ -215,6 +224,7 @@ How they integrate (their TECHNICAL.md, Geospatial services):
 | ADR-008 | Dataset versioning: immutable, content-addressed dataset versions; artifacts (graph, tiles, index) stored per dataset version; publish and rollback switch a pointer | Gives reproducible builds, instant rollback and traceability (OBJ-004). Cost: disk for retained versions, limited by `DATASET_RETAIN_VERSIONS` (default 3) | Proposed |
 | ADR-009 | Contracts: OpenAPI 3.1 and JSON Schema 2020-12 in `packages/contracts`, versioned MCP tool schemas; Go types generated from them, with a check that generated files are current | starpath.md §3 (Contracts); one source for REST, MCP and CLI shapes | Proposed |
 | ADR-010 | Migrations: SQL migrations with goose, embedded in `packages/core/store`, applied by `pipeline migrate up` (run by `starpath up`); additive only after release | A single migration owner avoids races between services. Alternative: golang-migrate (similar); Atlas (more tooling) | Proposed |
+| ADR-011 | Remote MCP authorization: remote MCP clients send their gateway-issued agent credential as an `Authorization: Bearer` header to the gateway's `/mcp`; the gateway authenticates it and the `mcp` service calls the gateway with the same credential. OAuth 2.1 (the MCP authorization spec) is added once the console can host its sign-in and consent page | Decided by the owner on 2026-12-13 at M2 planning. Coding agents accept a configured bearer header today, and no browser page is needed in M2. Cost: no interactive sign-in for MCP clients until OAuth arrives | Accepted |
 
 ### ADR-003: Go now, Rust on evidence
 The owner asked whether hot-path services should be written in Rust. Recommendation: Go everywhere now, with Rust as a measured option for one service.
@@ -226,7 +236,7 @@ The owner asked whether hot-path services should be written in Rust. Recommendat
 - **Rule:** `tracking` sits behind its own contract (OpenAPI and AsyncAPI in `packages/contracts`), so it can be rewritten without touching its clients. If the M6 load test, after profiling, misses the NFR-001 targets for connections per host, ingest rate or p99 latency on the reference host, write a new ADR to rebuild `tracking` (or just its ingest path) in Rust. Apply the same test to any other service that turns out to be compute-bound.
 
 ## Open decisions and approval
-- Geocoder (ADR-006), remote MCP authorization, job queue, traffic data, client tokens: see PRD.md, Open decisions.
+- Geocoder (ADR-006), job queue, traffic data, client tokens: see PRD.md, Open decisions. Remote MCP authorization is decided (ADR-011).
 - **Client tokens for applications' own clients** (FT-097, proposed): drafted as `POST /v1/client-tokens`, called by an application's server with its credential, returning a token that only reads that application's tiles, styles and tile metadata, expires after `CLIENT_TOKEN_TTL_SECONDS` (default 900), is sent by MapLibre as a header or query parameter, and is accepted only from the application's registered client origins (CORS). It never grants routing, places, tracking or anything that writes. The alternative is each application proxying tiles through its own server. Decide when M4 is planned.
 - Console framework: decided when M4 is planned.
 - CLI code signing: Windows certificate and Apple Developer ID, or unsigned binaries with checksums and Sigstore signatures for internal use (DEPLOYMENT.md, Desktop releases).

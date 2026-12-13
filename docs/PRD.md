@@ -1,8 +1,8 @@
 # Product Requirements Document
 
-Status: In review | Owner: @Bankole2000 | Version: 0.3 | Last updated: 2026-12-11
+Status: In review | Owner: @Bankole2000 | Version: 0.4 | Last updated: 2026-12-13
 References: FEATURES.md (users U-, resources R-, surfaces S-, journeys J-, features FT-), [starpath.md](../starpath.md) (the project specification)
-<!-- review:focus OBJ-001, OBJ-003, FR-005, FR-031, BR-003, BR-006, BR-010, NFR-001, NFR-004, "Open decisions", "Internal application (U-03)", "The regional extract", "Client tokens" -->
+<!-- review:focus OBJ-001, OBJ-003, FR-005, FR-031, BR-003, BR-006, BR-010, NFR-001, NFR-004, "Open decisions", "Internal application (U-03)", "The regional extract", "Client tokens", "Authorization for remote MCP" -->
 
 FEATURES.md feeds this document. When features are approved or changed there, the requirements below are updated to match, and each requirement lists the features it covers. [starpath.md](../starpath.md) is the authoritative specification; this document restates it as numbered, testable requirements and adds nothing it doesn't say, except where marked as a proposal for review.
 
@@ -129,7 +129,7 @@ Resources (R-) in FEATURES.md are the main glossary terms.
 
 ## Open decisions
 - Geocoder: Nominatim or Pelias. Owner: @Bankole2000. Needed by: M5 planning.
-- Authorization for remote MCP (OAuth 2.1 per the MCP authorization spec, or gateway-issued tokens). Owner: @Bankole2000. Needed by: M2 planning.
+- Authorization for remote MCP: decided by @Bankole2000 on 2026-12-13 (M2 planning). Remote MCP clients send their gateway-issued agent credential as a bearer token; OAuth 2.1 per the MCP authorization spec is added once the console can host its sign-in and consent page (TECHNICAL.md, ADR-011).
 - Job queue for workflows and scheduled jobs. Owner: @Bankole2000. Needed by: M10 planning (scheduled jobs before that run on the pipeline's scheduler).
 - Traffic data source, if any. Owner: @Bankole2000. Needed by: M9 planning.
 - Service objectives (NFR-001). Owner: @Bankole2000. Needed by: after M3 and M6 load tests.
