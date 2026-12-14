@@ -6,7 +6,7 @@
     { "code": 2, "meaning": "Usage error or invalid configuration" },
     { "code": 3, "meaning": "A dependency (Docker, Docker Compose) is missing or unusable" },
     { "code": 4, "meaning": "A service is unhealthy or unreachable" },
-    { "code": 5, "meaning": "Approval required (from M2)" },
+    { "code": 5, "meaning": "Approval required: the request waits for an operator's decision (from M2)" },
     { "code": 6, "meaning": "Timed out" },
     { "code": 130, "meaning": "Interrupted (Ctrl+C)" }
   ],
@@ -38,6 +38,7 @@
     { "code": "VALIDATION_FAILED", "httpStatus": 400, "exitCode": 1, "message": "The request is not valid.", "hint": "Fix each field listed in details.problems and send it again." },
     { "code": "CONFLICT", "httpStatus": 409, "exitCode": 1, "message": "The request conflicts with the current state.", "hint": "Read details for what conflicts, e.g. a name that is already taken." },
     { "code": "RATE_LIMITED", "httpStatus": 429, "exitCode": 1, "message": "Too many requests for this credential.", "hint": "Wait for the number of seconds in the Retry-After header, then send it again." },
-    { "code": "DEPENDENCY_UNAVAILABLE", "httpStatus": 503, "exitCode": 4, "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." }
+    { "code": "DEPENDENCY_UNAVAILABLE", "httpStatus": 503, "exitCode": 4, "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." },
+    { "code": "APPROVAL_ALREADY_DECIDED", "httpStatus": 409, "exitCode": 1, "message": "This approval request has already been decided or has expired.", "hint": "Read the request with its ID to see its status and result; a declined or expired request must be requested again." }
   ]
 }

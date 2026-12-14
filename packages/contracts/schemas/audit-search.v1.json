@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/audit-search.v1.json",
+  "title": "AuditSearch",
+  "description": "Filters of an audit search: the query of `GET /v1/audit` and the input of the MCP tool `search_audit`. Every filter is optional.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "actor": {
+      "description": "Principal ID of the actor.",
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "description": "Action name, e.g. `credentials.revoke`.",
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z]+)+$"
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cursor": {
+      "description": "The `nextCursor` of the previous page.",
+      "type": "string",
+      "minLength": 1
+    },
+    "limit": {
+      "description": "Page size, at most SEARCH_MAX_RESULTS (default 50).",
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

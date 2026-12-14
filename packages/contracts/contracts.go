@@ -7,6 +7,7 @@ package contracts
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -58,6 +59,14 @@ const (
 	SchemaAuditRecord       = "audit-record.v1.json"
 	SchemaAuditRecordList   = "audit-record-list.v1.json"
 	SchemaWhoami            = "whoami.v1.json"
+
+	// M2: approvals, meta and the MCP tools (TASK-015).
+	SchemaApprovalRequest        = "approval-request.v1.json"
+	SchemaApprovalRequestList    = "approval-request-list.v1.json"
+	SchemaApprovalDecision       = "approval-decision.v1.json"
+	SchemaMeta                   = "meta.v1.json"
+	SchemaAuditSearch            = "audit-search.v1.json"
+	SchemaRevokeCredentialResult = "revoke-credential-result.v1.json" //nolint:gosec // a schema file name, not a credential
 )
 
 // OperatorOnlyScopes are held only by operators and never granted to an application or agent
@@ -129,14 +138,41 @@ func compileAll() (map[string]*jsonschema.Schema, error) {
 				return
 			}
 		}
-		compiled = map[string]*jsonschema.Schema{}
+		// Each MCP tool's input and output schema, under MCPBaseURL so that their
+		// "../schemas/<name>" references resolve to the files above.
+		m, err := LoadMCPManifest()
+		if err != nil {
+			compileErr = err
+			return
+		}
+		urls := map[string]string{}
 		for _, name := range names {
-			s, err := c.Compile(SchemaBaseURL + name)
+			urls[name] = SchemaBaseURL + name
+		}
+		for _, t := range m.Tools {
+			for kind, raw := range map[string]json.RawMessage{"input": t.InputSchema, "output": t.OutputSchema} {
+				key := toolSchemaKey(t.Name, kind)
+				doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+				if err != nil {
+					compileErr = fmt.Errorf("%s: %w", key, err)
+					return
+				}
+				url := MCPBaseURL + t.Name + "." + kind + ".json"
+				if err := c.AddResource(url, doc); err != nil {
+					compileErr = fmt.Errorf("%s: %w", key, err)
+					return
+				}
+				urls[key] = url
+			}
+		}
+		compiled = map[string]*jsonschema.Schema{}
+		for key, url := range urls {
+			s, err := c.Compile(url)
 			if err != nil {
-				compileErr = fmt.Errorf("%s: %w", name, err)
+				compileErr = fmt.Errorf("%s: %w", key, err)
 				return
 			}
-			compiled[name] = s
+			compiled[key] = s
 		}
 	})
 	return compiled, compileErr

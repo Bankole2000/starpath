@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/approval-request.v1.json",
+  "title": "ApprovalRequest",
+  "description": "An approval request (R-09, BR-003, docs/ROADMAP.md, M2 wave contract). A sensitive action requested by an application or agent runs only after an operator approves it, and then exactly once; the gateway answers the request with 202 and this body. `pending` requests have no decision; `approved`, `declined` and `failed` ones have `decidedBy` and `decidedAt`; `approved` and `failed` ones have the operation's `result`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status",
+    "action",
+    "target",
+    "preview",
+    "requestedBy",
+    "createdAt",
+    "expiresAt"
+  ],
+  "properties": {
+    "id": {
+      "description": "`apr_` and 16 lowercase hexadecimal digits.",
+      "type": "string",
+      "pattern": "^apr_[0-9a-f]{16}$"
+    },
+    "status": {
+      "description": "`expired` when no operator decided before `expiresAt`; `failed` when it was approved but the operation failed (the error body is in `result`).",
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "declined",
+        "expired",
+        "failed"
+      ]
+    },
+    "action": {
+      "description": "The action that needs approval, as in audit records, e.g. `credentials.revoke`.",
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z]+)+$"
+    },
+    "target": {
+      "description": "What the action is on, e.g. `credential:<id>`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "preview": {
+      "description": "Dry-run preview: what would change if the request is approved. Never secrets.",
+      "type": "object"
+    },
+    "requestedBy": {
+      "$ref": "#/$defs/principalRef"
+    },
+    "interface": {
+      "description": "The interface the request came through.",
+      "type": "string",
+      "enum": [
+        "rest",
+        "mcp",
+        "cli"
+      ]
+    },
+    "applicationId": {
+      "description": "The application the request belongs to; absent for operator-owned agents.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "description": "`createdAt` plus APPROVAL_TTL_HOURS (default 24).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "decidedBy": {
+      "$ref": "#/$defs/principalRef"
+    },
+    "decidedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "description": "The operator's reason for the decision, when given.",
+      "type": "string",
+      "maxLength": 500
+    },
+    "result": {
+      "description": "What the approved operation returned (e.g. the revoked credential), or the error body (`error.v1.json`) when it failed. Never secrets.",
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "pending"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "decidedBy"
+              ]
+            },
+            {
+              "required": [
+                "decidedAt"
+              ]
+            },
+            {
+              "required": [
+                "result"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "declined",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "decidedBy",
+          "decidedAt"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "principalRef": {
+      "title": "PrincipalRef",
+      "description": "A principal: who requested or decided.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principalType",
+        "principalId"
+      ],
+      "properties": {
+        "principalType": {
+          "type": "string",
+          "enum": [
+            "application",
+            "agent",
+            "operator"
+          ]
+        },
+        "principalId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
