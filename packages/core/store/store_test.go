@@ -138,8 +138,12 @@ func TestConcurrentMigrationsDoNotConflict(t *testing.T) {
 		}
 		applied += len(results[i].Applied)
 	}
-	if applied != 1 {
-		t.Fatalf("the migration ran %d times, want once", applied)
+	files, err := fs.ReadDir(store.Migrations(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied != len(files) {
+		t.Fatalf("%d migrations ran, want each of the %d once", applied, len(files))
 	}
 }
 
