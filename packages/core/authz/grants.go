@@ -51,3 +51,16 @@ func CheckAgentScopes(ctx context.Context, tx pgx.Tx, granter Principal, owner *
 	}
 	return CheckGrant(granter, "/scopes", scopes, limit)
 }
+
+// CheckApprovalPolicy refuses an agent setting an approval policy, on any agent. A policy
+// holds an agent's actions for an operator's approval (BR-003), so an agent that could set
+// policies could lift its own. Operators and applications set them; nil (no change) passes.
+func CheckApprovalPolicy(granter Principal, policy *gen.ApprovalPolicy) error {
+	if policy == nil || granter.Type != Agent {
+		return nil
+	}
+	return errs.New(gen.ErrAuthForbidden,
+		errs.WithMessage("An agent can't set approval policies."),
+		errs.WithHint("An operator or the agent's application sets an agent's approval policy."),
+		errs.WithDetail("field", "/approvalPolicy"))
+}

@@ -16,7 +16,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
+	"github.com/Bankole2000/starpath/packages/core/approvals"
 	"github.com/Bankole2000/starpath/packages/core/authz"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 	"github.com/Bankole2000/starpath/packages/core/log"
@@ -40,6 +43,15 @@ type Deps struct {
 	Metrics *Metrics
 	// CORSOrigins are the browser origins allowed to call the API (GATEWAY_CORS_ORIGINS).
 	CORSOrigins []string
+
+	// Pool is the database, for the identity endpoints.
+	Pool *pgxpool.Pool
+	// Settings are the authorization settings (credential expiry, SEARCH_MAX_RESULTS).
+	Settings authz.Settings
+	// Approvals decides which actions are sensitive (approvals.Service.IsSensitive).
+	Approvals *approvals.Service
+	// MaxBodyBytes bounds a request body (GATEWAY_MAX_BODY_BYTES); 0 means DefaultMaxBodyBytes.
+	MaxBodyBytes int64
 }
 
 // New returns the gateway's handler.
@@ -51,6 +63,21 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.Handle("GET /v1/whoami", d.authed(whoami))
 	mux.Handle("GET /metrics", d.authed(d.metrics, gen.ScopeMetricsRead))
+
+	// Identity (TASK-020). Reads require their scope here; privileged actions check theirs
+	// inside authz.Audited, so a refused one is audited too.
+	mux.Handle("GET /v1/applications", d.authed(d.listApplications, gen.ScopeAppsRead))
+	mux.Handle("POST /v1/applications", d.authed(d.createApplication))
+	mux.Handle("GET /v1/applications/{id}", d.authed(d.getApplication, gen.ScopeAppsRead))
+	mux.Handle("PATCH /v1/applications/{id}", d.authed(d.updateApplication))
+	mux.Handle("GET /v1/agents", d.authed(d.listAgents, gen.ScopeAgentsRead))
+	mux.Handle("POST /v1/agents", d.authed(d.createAgent))
+	mux.Handle("GET /v1/agents/{id}", d.authed(d.getAgent, gen.ScopeAgentsRead))
+	mux.Handle("PATCH /v1/agents/{id}", d.authed(d.updateAgent))
+	mux.Handle("GET /v1/credentials", d.authed(d.listCredentials, gen.ScopeCredentialsWrite))
+	mux.Handle("POST /v1/credentials", d.authed(d.createCredential))
+	mux.Handle("POST /v1/credentials/{id}/revoke", d.authed(d.revokeCredential))
+	mux.Handle("GET /v1/audit", d.authed(d.searchAudit, gen.ScopeAuditRead))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, errs.New(gen.ErrNotFound, errs.WithMessage("No endpoint has this path and method.")))
 	})

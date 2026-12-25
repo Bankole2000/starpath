@@ -19,6 +19,7 @@ import (
 	"github.com/Bankole2000/starpath/apps/gateway/internal/config"
 	"github.com/Bankole2000/starpath/apps/gateway/internal/httpapi"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
+	"github.com/Bankole2000/starpath/packages/core/approvals"
 	"github.com/Bankole2000/starpath/packages/core/authz"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 	"github.com/Bankole2000/starpath/packages/core/log"
@@ -84,11 +85,15 @@ func serve(ctx context.Context, env Env) int {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth:        authz.NewAuthenticator(pool, s.Authz),
-		Limiter:     &authz.Limiter{Redis: rdb},
-		Log:         logger,
-		Metrics:     httpapi.NewMetrics(),
-		CORSOrigins: s.CORSOrigins,
+		Auth:         authz.NewAuthenticator(pool, s.Authz),
+		Limiter:      &authz.Limiter{Redis: rdb},
+		Log:          logger,
+		Metrics:      httpapi.NewMetrics(),
+		CORSOrigins:  s.CORSOrigins,
+		Pool:         pool,
+		Settings:     s.Authz,
+		Approvals:    approvals.New(pool, s.Approvals, s.Authz.SearchMaxResults),
+		MaxBodyBytes: s.MaxBodyBytes,
 	})
 	srv := &http.Server{
 		Handler:           handler,
