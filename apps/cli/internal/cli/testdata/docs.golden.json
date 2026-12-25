@@ -333,7 +333,7 @@
     },
     {
       "code": 5,
-      "meaning": "Approval required (from M2)"
+      "meaning": "Approval required: the request waits for an operator's decision (from M2)"
     },
     {
       "code": 6,
@@ -345,6 +345,12 @@
     }
   ],
   "errors": [
+    {
+      "code": "APPROVAL_ALREADY_DECIDED",
+      "exitCode": 1,
+      "message": "This approval request has already been decided or has expired.",
+      "hint": "Read the request with its ID to see its status and result; a declined or expired request must be requested again."
+    },
     {
       "code": "APPROVAL_REQUIRED",
       "exitCode": 5,

@@ -1,8 +1,8 @@
 # Technical Specification
 
-Status: In review | Owner: @Bankole2000 | Version: 0.4 | Last updated: 2026-12-13
+Status: In review | Owner: @Bankole2000 | Version: 0.5 | Last updated: 2026-12-14
 References: FEATURES.md, PRD.md, DESIGN.md, [starpath.md](../starpath.md) §3, §4, §10, §11
-<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients", ADR-011, "approval_requests", "Credentials:", "core | `authz`", "mcp | `internal/server`", "cli | `internal/remote`" -->
+<!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients", ADR-011, "approval_requests", "Credentials:", "core | `authz`", "mcp | `internal/server`", "cli | `internal/remote`", "MCP protocol revision 2026-07-28" -->
 
 ## Architecture overview
 Starpath is a set of small services in front of established open-source geospatial engines (starpath.md §4). Starpath's own code handles identity, authorization, contracts, dataset versioning, tracking and orchestration; the engines do routing, tiles and geocoding.
@@ -57,7 +57,7 @@ One row per deployable app in `apps/`, per shared package in `packages/`, and fo
 | cli | apps/cli | Desktop client | Go (ADR-003), Cobra; Docker Compose v2 for local bootstrap | GitHub Releases: signed binaries for Linux, macOS, Windows | @Bankole2000 | FR-001, FR-002, FR-003, FR-004 |
 | pipeline | apps/pipeline | Worker | Go; goose migrations (ADR-010); paulmach/osm for PBF validation; Valhalla, Planetiler and geocoder build containers from M3–M5 | Container image (ghcr.io) on the Starpath host | @Bankole2000 | FR-002, FR-003, FR-010, FR-012, FR-020, FR-027 |
 | gateway | apps/gateway | Server/API | Go, net/http, OpenAPI 3.1 (from M2) | Container image on the Starpath host | @Bankole2000 | FR-004 to FR-006, FR-009, FR-011 to FR-015 |
-| mcp | apps/mcp | Server/API | Go, official MCP Go SDK (from M2) | Container image on the Starpath host; also run locally over stdio by `starpath mcp serve` | @Bankole2000 | FR-007, FR-008 |
+| mcp | apps/mcp | Server/API | Go, official MCP Go SDK v1.9.1 (`github.com/modelcontextprotocol/go-sdk`), MCP protocol revision 2026-07-28, pinned in `packages/contracts/mcp/tools.v1.json` (from M2) | Container image on the Starpath host; also run locally over stdio by `starpath mcp serve` | @Bankole2000 | FR-007, FR-008 |
 | tracking | apps/tracking | Server/API | Go, WebSockets, Redis and PostGIS (from M6; ADR-003 revisit point) | Container image on the Starpath host | @Bankole2000 | FR-016 to FR-018 |
 | console | apps/console | Web client | TypeScript, MapLibre GL JS; framework decided when M4 is planned | Container image (static assets) on the Starpath host | @Bankole2000 | FR-013, FR-026 |
 | contracts | packages/contracts | Shared package | OpenAPI 3.1, JSON Schema 2020-12, MCP tool schemas; generated Go types | Not deployed | @Bankole2000 | FR-009 |

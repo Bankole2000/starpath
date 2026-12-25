@@ -34,7 +34,7 @@ Exit codes
   2                             Usage error or invalid configuration
   3                             A dependency (Docker, Docker Compose) is missing or unusable
   4                             A service is unhealthy or unreachable
-  5                             Approval required (from M2)
+  5                             Approval required: the request waits for an operator's decision (from M2)
   6                             Timed out
   130                           Interrupted (Ctrl+C)
 

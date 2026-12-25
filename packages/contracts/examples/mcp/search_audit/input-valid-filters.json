@@ -1,0 +1,7 @@
+{
+  "actor": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
+  "action": "credentials.revoke",
+  "since": "2026-12-01T00:00:00Z",
+  "until": "2026-12-13T00:00:00Z",
+  "limit": 20
+}

@@ -63,6 +63,8 @@ const (
 	ErrRateLimited ErrorCode = "RATE_LIMITED"
 	// ErrDependencyUnavailable: A service this request needs is unavailable.
 	ErrDependencyUnavailable ErrorCode = "DEPENDENCY_UNAVAILABLE"
+	// ErrApprovalAlreadyDecided: This approval request has already been decided or has expired.
+	ErrApprovalAlreadyDecided ErrorCode = "APPROVAL_ALREADY_DECIDED"
 )
 
 // ErrorInfo is the registry entry of an error code.
@@ -105,6 +107,7 @@ var Errors = map[ErrorCode]ErrorInfo{
 	ErrConflict:                {Code: ErrConflict, ExitCode: 1, HTTPStatus: 409, Message: "The request conflicts with the current state.", Hint: "Read details for what conflicts, e.g. a name that is already taken."},
 	ErrRateLimited:             {Code: ErrRateLimited, ExitCode: 1, HTTPStatus: 429, Message: "Too many requests for this credential.", Hint: "Wait for the number of seconds in the Retry-After header, then send it again."},
 	ErrDependencyUnavailable:   {Code: ErrDependencyUnavailable, ExitCode: 4, HTTPStatus: 503, Message: "A service this request needs is unavailable.", Hint: "Try again shortly; operators can run `starpath status` to see which service is down."},
+	ErrApprovalAlreadyDecided:  {Code: ErrApprovalAlreadyDecided, ExitCode: 1, HTTPStatus: 409, Message: "This approval request has already been decided or has expired.", Hint: "Read the request with its ID to see its status and result; a declined or expired request must be requested again."},
 }
 
 // ExitCodes documents every process exit code.
@@ -114,7 +117,7 @@ var ExitCodes = map[int]string{
 	2:   "Usage error or invalid configuration",
 	3:   "A dependency (Docker, Docker Compose) is missing or unusable",
 	4:   "A service is unhealthy or unreachable",
-	5:   "Approval required (from M2)",
+	5:   "Approval required: the request waits for an operator's decision (from M2)",
 	6:   "Timed out",
 	130: "Interrupted (Ctrl+C)",
 }

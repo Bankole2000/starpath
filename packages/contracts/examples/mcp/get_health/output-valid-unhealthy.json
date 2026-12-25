@@ -1,0 +1,8 @@
+{
+  "deployment": "starpath",
+  "healthy": false,
+  "services": [
+    { "name": "redis", "state": "missing", "health": "unknown", "checks": [] },
+    { "name": "pipeline", "state": "running", "health": "unhealthy", "checks": [ { "name": "redis", "ok": false, "detail": "dial tcp redis:6379: connection refused" } ] }
+  ]
+}

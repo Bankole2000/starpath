@@ -1,0 +1,170 @@
+{
+  "description": "Starpath's MCP server contract (FR-007, FR-008, docs/ROADMAP.md, M2 wave contract): its tools, resources and prompts. Remote clients use Streamable HTTP at the gateway's `/mcp` with a bearer credential; `starpath mcp serve` relays stdio to it. The server lists only what the caller's scopes allow and calls the gateway with the caller's own credential. Schemas reference `../schemas/<name>` beside this file; the server sends them to clients with every reference inlined. A failed tool call returns `isError: true` with the error body (`errorSchema`) as structured content. Changes within v1 are additive only.",
+  "protocolRevision": "2026-07-28",
+  "sdk": {
+    "module": "github.com/modelcontextprotocol/go-sdk",
+    "version": "v1.9.1"
+  },
+  "server": {
+    "name": "starpath",
+    "title": "Starpath"
+  },
+  "errorSchema": "../schemas/error.v1.json",
+  "tools": [
+    {
+      "name": "whoami",
+      "title": "Who am I",
+      "description": "The caller's principal (application, agent or operator), its application and the scopes its credential carries.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "$ref": "../schemas/whoami.v1.json"
+      }
+    },
+    {
+      "name": "get_health",
+      "title": "Deployment health",
+      "description": "Health of every service of the deployment, with each check that failed.",
+      "requiredScope": "health:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "$ref": "../schemas/status.v1.json"
+      }
+    },
+    {
+      "name": "search_audit",
+      "title": "Search the audit trail",
+      "description": "Audit records, newest first, filtered by actor, action and time. Applications and their agents see only their own application's records. Pass `nextCursor` back as `cursor` for the next page.",
+      "requiredScope": "audit:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "$ref": "../schemas/audit-search.v1.json"
+      },
+      "outputSchema": {
+        "type": "object",
+        "$ref": "../schemas/audit-record-list.v1.json"
+      }
+    },
+    {
+      "name": "revoke_credential",
+      "title": "Revoke a credential",
+      "description": "Revokes a credential: requests with it fail from the next one. When the revocation needs an operator's approval (another principal's credential, or the agent's approval policy), nothing is revoked yet: the result is the pending approval request, which `get_approval` follows.",
+      "requiredScope": "credentials:revoke",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credentialId"
+        ],
+        "properties": {
+          "credentialId": {
+            "description": "ID of the credential to revoke.",
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "$ref": "../schemas/revoke-credential-result.v1.json"
+      }
+    },
+    {
+      "name": "get_approval",
+      "title": "Get an approval request",
+      "description": "One of the caller's own approval requests, with its status and, once approved, the operation's result.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "approvalId"
+        ],
+        "properties": {
+          "approvalId": {
+            "description": "ID of the approval request, `apr_…`.",
+            "type": "string",
+            "pattern": "^apr_[0-9a-f]{16}$"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "$ref": "../schemas/approval-request.v1.json"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "starpath://status",
+      "name": "status",
+      "title": "Deployment status",
+      "description": "The deployment's current health, as `get_health` returns it.",
+      "mimeType": "application/json",
+      "requiredScope": "health:read",
+      "schema": "../schemas/status.v1.json"
+    },
+    {
+      "uri": "starpath://openapi/gateway.v1",
+      "name": "openapi-gateway-v1",
+      "title": "Gateway REST API",
+      "description": "The gateway's OpenAPI document, as served at `/v1/openapi.yaml`.",
+      "mimeType": "application/yaml"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "diagnose_deployment",
+      "title": "Diagnose the deployment",
+      "description": "Guides the model through finding why a deployment is unhealthy: read its health, then the recent audit records, then suggest the `starpath` commands an operator should run. It only reads; it never changes anything.",
+      "requiredScope": "health:read",
+      "uses": [
+        "get_health",
+        "search_audit"
+      ],
+      "arguments": [
+        {
+          "name": "service",
+          "description": "Focus on one service, e.g. `postgres`.",
+          "required": false
+        }
+      ]
+    }
+  ]
+}

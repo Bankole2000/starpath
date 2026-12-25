@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/approval-decision.v1.json",
+  "title": "ApprovalDecision",
+  "description": "Optional request body of `POST /v1/approvals/{id}/approve` and `/decline`: the operator's reason, kept with the request and in its audit record.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

@@ -14,7 +14,7 @@ Every error is returned as the error body in `schemas/error.v1.json`: `{ "error"
 | 2 | Usage error or invalid configuration |
 | 3 | A dependency (Docker, Docker Compose) is missing or unusable |
 | 4 | A service is unhealthy or unreachable |
-| 5 | Approval required (from M2) |
+| 5 | Approval required: the request waits for an operator's decision (from M2) |
 | 6 | Timed out |
 | 130 | Interrupted (Ctrl+C) |
 
@@ -22,6 +22,7 @@ Every error is returned as the error body in `schemas/error.v1.json`: `{ "error"
 
 | Code | HTTP | Exit code | Meaning | What to do |
 |---|---|---|---|---|
+| `APPROVAL_ALREADY_DECIDED` | 409 | 1 | This approval request has already been decided or has expired. | Read the request with its ID to see its status and result; a declined or expired request must be requested again. |
 | `APPROVAL_REQUIRED` | — | 5 | This operation needs a human approval before it runs. | Ask an operator to approve the request listed in details.approvalRequest (from M2). |
 | `AUTH_FORBIDDEN` | 403 | 1 | The credential does not allow this operation. | Ask an operator for a credential with the scope listed in details.requiredScope. |
 | `AUTH_UNAUTHENTICATED` | 401 | 1 | The request has no valid credential. | Send a current credential as `Authorization: Bearer <credential>`; it may be missing, unknown, expired or revoked. |
