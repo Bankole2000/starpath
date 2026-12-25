@@ -1,0 +1,8 @@
+# Build context of apps/gateway/Dockerfile (from the repository root): only what it copies.
+*
+!packages/contracts
+!packages/core
+!apps/gateway
+**/*_test.go
+**/testdata
+apps/gateway/.env*

@@ -38,6 +38,7 @@ jobs:
     outputs:
       cli: ${{ steps.filter.outputs.cli }}
       pipeline: ${{ steps.filter.outputs.pipeline }}
+      gateway: ${{ steps.filter.outputs.gateway }}
       packages: ${{ steps.filter.outputs.packages }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
@@ -62,6 +63,9 @@ jobs:
               - *shared
               - 'apps/pipeline/**'
               - 'fixtures/**'
+            gateway:
+              - *shared
+              - 'apps/gateway/**'
             packages:
               - *shared
             infra:
@@ -179,6 +183,49 @@ jobs:
         name: Build the container image
         # From the repository root: the image needs packages/ (apps/pipeline/Dockerfile).
         run: docker build -f Dockerfile -t starpath-pipeline:ci ../..
+
+  # The gateway (Go HTTP service). Integration tests use PostGIS and Redis.
+  gateway:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Trust authentication: no password sits in the repository; the ports only listen
+    # inside the runner. Images match docker-compose.yml.
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: starpath
+        ports: ['127.0.0.1:19432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d starpath" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['127.0.0.1:19479:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      STARPATH_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:19432/starpath?sslmode=disable
+      STARPATH_TEST_REDIS_URL: redis://127.0.0.1:19479/0
+    defaults:
+      run:
+        working-directory: apps/gateway
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: apps/gateway
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./...
+      - name: Build the container image
+        # From the repository root: the image needs packages/ (apps/gateway/Dockerfile).
+        run: docker build -f Dockerfile -t starpath-gateway:ci ../..
 
   # Shared packages (packages/core, packages/contracts): every Go module under packages/,
   # plus the check that generated files are current. Consumers' jobs run too (shared filter).
@@ -300,7 +347,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [changes, repo, cli, pipeline, packages, infra, e2e, smoke]
+    needs: [changes, repo, cli, pipeline, gateway, packages, infra, e2e, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
