@@ -1,0 +1,6 @@
+{
+  "profiles": [
+    { "name": "production", "url": "https://starpath.example.com", "current": false },
+    { "name": "staging", "url": "https://starpath.staging.example.com", "current": true }
+  ]
+}

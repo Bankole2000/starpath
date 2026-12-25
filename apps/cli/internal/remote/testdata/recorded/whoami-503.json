@@ -1,0 +1,5 @@
+{
+  "method": "GET", "path": "/v1/whoami", "status": 503, "schema": "error.v1.json", "wantCode": "DEPENDENCY_UNAVAILABLE", "wantExit": 4,
+  "headers": { "Content-Type": "application/json", "X-Request-Id": "req_4e5f60718293" },
+  "body": { "error": { "code": "DEPENDENCY_UNAVAILABLE", "message": "A service this request needs is unavailable.", "hint": "Try again shortly; operators can run `starpath status` to see which service is down." } }
+}

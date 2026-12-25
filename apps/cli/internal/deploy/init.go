@@ -5,6 +5,7 @@ package deploy
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -29,8 +30,13 @@ const (
 	SecretsDir  = "secrets"
 )
 
-// Secrets the bundle mounts (compose.yaml, secrets). Each is a file holding the value only.
-var Secrets = []string{"postgres_password", "redis_password"}
+// Secrets the bundle mounts (compose.yaml, secrets). Each is a file holding the value only,
+// with no line ending.
+var Secrets = []string{"postgres_password", "redis_password", OperatorTokenSecret}
+
+// OperatorTokenSecret is the bootstrap operator credential (sp_op_…), which the gateway makes
+// its one operator credential at start and the CLI's local profile uses (M2 wave contract).
+const OperatorTokenSecret = "operator_token"
 
 // DefaultName is the deployment name when init isn't given one.
 const DefaultName = "starpath"
@@ -150,7 +156,7 @@ func plan(o InitOptions, configYAML []byte, dataDir, logLevel string) ([]planned
 	}
 	files = append(files, plannedFile{rel: EnvFile, data: EnvFor(o.Name, o.Version, dataDir, logLevel), mode: 0o644})
 	for _, name := range Secrets {
-		pw, err := newSecret()
+		pw, err := secretValue(name)
 		if err != nil {
 			return nil, errs.Wrap(gen.ErrInternal, err)
 		}
@@ -195,6 +201,58 @@ func ResolveDataDir(dir, dataDir string) string {
 		dataDir = filepath.Join(dir, dataDir)
 	}
 	return filepath.Clean(dataDir)
+}
+
+// secretValue is a new value for the named secret: an operator credential for
+// operator_token, a password (newSecret) otherwise.
+func secretValue(name string) (string, error) {
+	if name == OperatorTokenSecret {
+		return NewOperatorToken()
+	}
+	return newSecret()
+}
+
+// tokenAlphabet is the alphabet of a credential's prefix (M2 wave contract).
+const tokenAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+// NewOperatorToken is a new operator credential, sp_op_<prefix>_<secret>: a prefix of 8
+// lower case letters and digits and a secret of 32 random bytes in unpadded base64url
+// (M2 wave contract; packages/core authz parses it).
+func NewOperatorToken() (string, error) {
+	raw := make([]byte, 8+32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	prefix := make([]byte, 8)
+	for i, b := range raw[:8] {
+		prefix[i] = tokenAlphabet[int(b)%len(tokenAlphabet)]
+	}
+	return "sp_op_" + string(prefix) + "_" + base64.RawURLEncoding.EncodeToString(raw[8:]), nil
+}
+
+// EnsureOperatorToken writes secrets/operator_token when the deployment folder lacks it, as
+// M1 deployments do, and returns the paths it wrote. It never replaces an existing secret
+// and changes nothing else. Missing passwords are not recreated: a new one would lock the
+// deployment out of its existing database.
+func EnsureOperatorToken(dir string) ([]string, error) {
+	var written []string
+	for _, name := range []string{OperatorTokenSecret} {
+		path := filepath.Join(dir, SecretsDir, name)
+		if exists(path) {
+			continue
+		}
+		v, err := secretValue(name)
+		if err != nil {
+			return written, errs.Wrap(gen.ErrInternal, err)
+		}
+		if err := writeFile(path, []byte(v), 0o600); err != nil {
+			return written, errs.Wrap(gen.ErrInternal, err,
+				errs.WithMessage("Could not write %s/%s.", SecretsDir, name),
+				errs.WithHint("Check that the deployment folder is writable."), errs.WithDetail("path", path))
+		}
+		written = append(written, SecretsDir+"/"+name)
+	}
+	return written, nil
 }
 
 // newSecret is 32 random bytes as 64 hex characters: safe in URLs, shells and config files.

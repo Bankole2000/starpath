@@ -1,0 +1,5 @@
+{
+  "method": "GET", "path": "/v1/whoami", "status": 429, "schema": "error.v1.json", "wantCode": "RATE_LIMITED", "wantExit": 1,
+  "headers": { "Content-Type": "application/json", "Retry-After": "2", "X-Request-Id": "req_3d4e5f607182" },
+  "body": { "error": { "code": "RATE_LIMITED", "message": "Too many requests for this credential.", "details": { "retryAfterSeconds": 2 } } }
+}

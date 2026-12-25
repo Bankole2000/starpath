@@ -1,0 +1,10 @@
+{
+  "method": "GET", "path": "/v1/whoami", "status": 200, "schema": "whoami.v1.json",
+  "headers": { "Content-Type": "application/json", "X-Request-Id": "req_0a1b2c3d4e5f" },
+  "body": {
+    "principalType": "operator",
+    "principalId": "00000000-0000-0000-0000-000000000001",
+    "scopes": ["health:read", "apps:read", "apps:write", "agents:read", "agents:write", "credentials:write", "credentials:revoke", "audit:read", "metrics:read", "approvals:decide"],
+    "credential": { "id": "0b9d2a64-6f3e-4c1a-9e7d-2f6b8c1d3e5a", "prefix": "k3x9q2ab" }
+  }
+}

@@ -16,6 +16,9 @@ import (
 
 var hexSecret = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+// operatorToken is an operator credential as the M2 wave contract defines it.
+var operatorToken = regexp.MustCompile(`^sp_op_[a-z0-9]{8}_[A-Za-z0-9_-]{43}$`)
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -41,7 +44,7 @@ func TestInitWritesADeployment(t *testing.T) {
 	}
 	validResult(t, res)
 
-	want := []string{"starpath.yaml", ".env", "compose.yaml", "images/postgis/Dockerfile", "images/postgis/initdb-postgis.sql", "secrets/postgres_password", "secrets/redis_password"}
+	want := []string{"starpath.yaml", ".env", "compose.yaml", "images/postgis/Dockerfile", "images/postgis/initdb-postgis.sql", "secrets/operator_token", "secrets/postgres_password", "secrets/redis_password"}
 	var got []string
 	for _, f := range res.Files {
 		got = append(got, f.Path)
@@ -63,8 +66,12 @@ func TestInitWritesADeployment(t *testing.T) {
 
 	for _, name := range Secrets {
 		path := filepath.Join(dir, "secrets", name)
-		if s := read(t, path); !hexSecret.MatchString(s) {
-			t.Errorf("%s is not 64 hex characters without a line ending: %q", name, s)
+		pattern := hexSecret
+		if name == OperatorTokenSecret {
+			pattern = operatorToken
+		}
+		if s := read(t, path); !pattern.MatchString(s) {
+			t.Errorf("%s doesn't match %s without a line ending: %q", name, pattern, s)
 		}
 		if runtime.GOOS != "windows" {
 			if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
@@ -161,4 +168,86 @@ func TestInvalidNameIsAUsageError(t *testing.T) {
 			t.Errorf("%q: want USAGE_INVALID, got %v", name, err)
 		}
 	}
+}
+
+func TestOperatorTokensAreUnique(t *testing.T) {
+	a, err := NewOperatorToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := NewOperatorToken()
+	if !operatorToken.MatchString(a) || a == b || a[6:14] == b[6:14] {
+		t.Errorf("tokens %q and %q", a, b)
+	}
+}
+
+// An M1 deployment (no operator_token) gains one, and nothing else changes.
+func TestEnsureOperatorTokenAddsOnlyTheMissingToken(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(InitOptions{Dir: dir, Name: "m1", Version: "0.1.0"}); err != nil {
+		t.Fatal(err)
+	}
+	tokenPath := filepath.Join(dir, "secrets", OperatorTokenSecret)
+	if err := os.Remove(tokenPath); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, dir)
+
+	written, err := EnsureOperatorToken(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(written) != 1 || written[0] != "secrets/operator_token" {
+		t.Fatalf("written %v", written)
+	}
+	token := read(t, tokenPath)
+	if !operatorToken.MatchString(token) {
+		t.Errorf("token %q", token)
+	}
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(tokenPath); info.Mode().Perm() != 0o600 {
+			t.Errorf("mode %v, want 0600", info.Mode().Perm())
+		}
+	}
+	after := snapshot(t, dir)
+	delete(after, "secrets/operator_token")
+	if len(after) != len(before) {
+		t.Errorf("files before %d, after %d (besides the token)", len(before), len(after))
+	}
+	for path, content := range before {
+		if after[path] != content {
+			t.Errorf("%s changed", path)
+		}
+	}
+
+	// Run again, or on a deployment that has one: the existing token is never replaced.
+	written, err = EnsureOperatorToken(dir)
+	if err != nil || len(written) != 0 || read(t, tokenPath) != token {
+		t.Errorf("second run wrote %v (%v) or replaced the token", written, err)
+	}
+	// Missing passwords are not recreated.
+	if err := os.Remove(filepath.Join(dir, "secrets", "redis_password")); err != nil {
+		t.Fatal(err)
+	}
+	if written, _ := EnsureOperatorToken(dir); len(written) != 0 {
+		t.Errorf("wrote %v", written)
+	}
+}
+
+// snapshot is every file under dir by its slash path.
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		out[filepath.ToSlash(rel)] = read(t, path)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

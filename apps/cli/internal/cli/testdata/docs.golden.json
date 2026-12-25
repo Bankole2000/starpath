@@ -31,7 +31,7 @@
       "name": "profile",
       "type": "string",
       "default": "",
-      "usage": "remote deployment profile (from M2)"
+      "usage": "remote deployment profile, for commands that use a gateway"
     },
     {
       "name": "quiet",
@@ -72,6 +72,7 @@
         "help",
         "init",
         "logs",
+        "profile",
         "status",
         "up",
         "version"
@@ -229,7 +230,7 @@
       "path": "starpath init",
       "usage": "starpath init [flags]",
       "short": "Create a deployment: starpath.yaml, the Compose bundle and generated secrets",
-      "long": "Create a deployment folder: starpath.yaml, compose.yaml and the images it builds, a .env\nfor Compose, generated passwords in secrets/ (mode 0600) and the data folder.\nIt refuses to overwrite a deployment without --force; existing secrets are always kept.",
+      "long": "Create a deployment folder: starpath.yaml, compose.yaml and the images it builds, a .env\nfor Compose, generated passwords and the bootstrap operator credential in secrets/ (mode 0600),\nand the data folder.\nIt refuses to overwrite a deployment without --force; existing secrets are always kept.",
       "flags": [
         {
           "name": "dir",
@@ -278,6 +279,68 @@
           "usage": "only the last N lines (0: all)"
         }
       ],
+      "runnable": true
+    },
+    {
+      "path": "starpath profile",
+      "usage": "starpath profile",
+      "short": "Manage the remote deployments the CLI talks to through their gateways",
+      "long": "A profile is a remote deployment: its gateway URL, in the CLI's configuration file\n(STARPATH_USER_CONFIG or the user configuration folder), and a credential, in the OS\ncredential store (service starpath), never in a file.\nIn a deployment folder, commands use that deployment's gateway and operator credential;\nelsewhere they use --profile <name> or the profile chosen with `starpath profile use`.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "add",
+        "list",
+        "remove",
+        "use"
+      ]
+    },
+    {
+      "path": "starpath profile add",
+      "usage": "starpath profile add <name> --url <gateway URL> [flags]",
+      "short": "Add a profile; the credential is read from a prompt or from stdin, never from a flag",
+      "long": "Add a remote deployment. The credential (sp_…) is asked for without echo on a terminal,\nor read from stdin otherwise (e.g. `starpath profile add prod --url https://… < cred.txt`).\nIt is checked with the gateway (GET /v1/whoami) unless --no-check, then stored in the OS\ncredential store. With --dry-run nothing is stored.",
+      "flags": [
+        {
+          "name": "force",
+          "type": "bool",
+          "default": "false",
+          "usage": "replace an existing profile's URL and credential"
+        },
+        {
+          "name": "no-check",
+          "type": "bool",
+          "default": "false",
+          "usage": "store the profile without checking the credential with the gateway"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "default": "",
+          "usage": "the gateway's URL, e.g. https://starpath.example.com"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath profile list",
+      "usage": "starpath profile list",
+      "short": "List the profiles and which one is current (no credentials)",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath profile remove",
+      "usage": "starpath profile remove <name>",
+      "short": "Remove a profile and its credential from the OS credential store",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath profile use",
+      "usage": "starpath profile use <name>",
+      "short": "Make a profile current: commands outside a deployment folder use it without --profile",
+      "flags": [],
       "runnable": true
     },
     {

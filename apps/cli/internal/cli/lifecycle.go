@@ -112,6 +112,14 @@ func (a *App) up(ctx context.Context, wait bool) error {
 	if err != nil {
 		return err
 	}
+	// Deployments made before M2 have no operator credential; the gateway needs one.
+	written, err := deploy.EnsureOperatorToken(d.project.Dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range written {
+		a.Out.Infof("Wrote %s (mode 0600).", p)
+	}
 	timeout, err := a.upTimeout(ctx)
 	if err != nil {
 		return err
