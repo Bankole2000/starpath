@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Status: In review | Owner: @Bankole2000 | Version: 1.1.2 | Last updated: 2026-12-14
+Status: In review | Owner: @Bankole2000 | Version: 1.1.3 | Last updated: 2026-12-25
 References: FEATURES.md, PRD.md, DESIGN.md, TECHNICAL.md, TESTING.md, [starpath.md](../starpath.md) §5
 <!-- review:focus "M2 wave contract", "Credentials and principals", "Scopes (M2)", "Approvals", "MCP", "CLI remote mode", "Configuration additions", TASK-016, TASK-021, TASK-025 -->
 
@@ -63,7 +63,7 @@ Interfaces the M2 tasks share, so tasks in one wave can run in parallel. `packag
 - **MCP** (`mcp/tools.v1.json`; protocol revision 2026-07-28 with the official Go SDK v1.9.1, pinned by TASK-015): remote clients use Streamable HTTP at the gateway's `/mcp` with an agent credential as a bearer token (ADR-011); `starpath mcp serve` is a stdio server for local clients that relays to `/mcp` with the profile's credential. The `mcp` service calls the gateway with the caller's own credential and lists only what the caller's scopes allow. Tools: `whoami`; `get_health` (`health:read`; structured content `status.v1.json`); `search_audit` (`audit:read`); `revoke_credential` (`credentials:revoke`; returns the approval request when one is needed); `get_approval` (the caller's own requests). Resources: `starpath://status`, `starpath://openapi/gateway.v1`. Prompt: `diagnose_deployment`. A failed tool call returns `isError: true` with the error body as structured content.
 - **CLI remote mode:** in a deployment folder (with `starpath.yaml`), commands use the local profile: `http://<network.bindAddress>:<gateway.port>` with `secrets/operator_token`. `--profile <name>` or `profile use` selects a named profile, whose URL is in the user configuration file and whose credential is in the OS credential store (service `starpath`, account = profile name). Requests send `X-Starpath-Interface: cli`. The CLI warns when `/v1/meta` says its version is below the minimum supported.
 - **Configuration additions** (`config.v1.json`): `gateway.{image,port,corsOrigins}` (port default 19480, CORS default `http://127.0.0.1:19483`), `mcp.image`. Compose services `gateway` (the only service publishing a port, on `network.bindAddress`) and `mcp` (private, port 19481 inside the network).
-- **Database:** migration `00002` adds `approval_requests` (TECHNICAL.md, Domain and data model), the grants the gateway's application role needs, and indexes for the audit filters. Additive only.
+- **Database:** migration `00002` adds the grants the gateway's application role needs and indexes for the audit filters (TASK-016); migration `00003` adds `approval_requests` (TECHNICAL.md, Domain and data model; TASK-017). Additive only.
 
 ## Work breakdown
 M1 and M2; later milestones are broken down when they are planned. Tasks without features are Platform work (docs/GITHUB.md).

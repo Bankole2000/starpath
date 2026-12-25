@@ -1,6 +1,6 @@
 # Technical Specification
 
-Status: In review | Owner: @Bankole2000 | Version: 0.5 | Last updated: 2026-12-14
+Status: In review | Owner: @Bankole2000 | Version: 0.5.1 | Last updated: 2026-12-25
 References: FEATURES.md, PRD.md, DESIGN.md, [starpath.md](../starpath.md) §3, §4, §10, §11
 <!-- review:focus ADR-001, ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-010, "packages/contracts", "packages/core", "Repository and workspace", "Ports:", "Internal applications", "Client tokens for applications' own clients", ADR-011, "approval_requests", "Credentials:", "core | `authz`", "mcp | `internal/server`", "cli | `internal/remote`", "MCP protocol revision 2026-07-28" -->
 
@@ -122,7 +122,7 @@ From the resources in FEATURES.md. M1 creates the tables below; later milestones
 - **applications** (R-05): `id` uuid PK, `name` unique, `status`, `capabilities` text[], `rate_limit` jsonb, `created_at`.
 - **agents** (R-06): `id` uuid PK, `name`, `owner_application_id` nullable FK, `scopes` text[], `approval_policy` jsonb, `created_at`.
 - **credentials** (R-07): `id` uuid PK, `principal_type` (`application`, `agent`, `operator`), `principal_id`, `prefix` unique (shown in lists), `secret_hash` (argon2id), `scopes` text[], `expires_at`, `revoked_at`, `last_used_at`.
-- **approval_requests** (R-09, M2): `id` text PK (`apr_` + 16 hex), `requested_by_type`, `requested_by_id`, `application_id` nullable, `interface`, `action`, `target`, `operation` jsonb (what runs on approval), `preview` jsonb, `status` (`pending`, `approved`, `declined`, `expired`, `failed`), `decided_by`, `decided_at`, `result` jsonb, `created_at`, `expires_at` (`APPROVAL_TTL_HOURS`, default 24). Application-owned rows are isolated like the other tables.
+- **approval_requests** (R-09, M2): `id` text PK (`apr_` + 16 hex), `requested_by_type`, `requested_by_id`, `application_id` nullable, `interface`, `action`, `target`, `operation` jsonb (what runs on approval), `preview` jsonb, `status` (`pending`, `approved`, `declined`, `expired`, `failed`), `decided_by_type`, `decided_by_id`, `decided_at`, `reason` (the operator's, 1 to 500 characters), `result` jsonb, `created_at`, `expires_at` (`APPROVAL_TTL_HOURS`, default 24); migration `00003`. Application-owned rows are isolated like the other tables; the application role may update only the decision columns, so it can never change what a request asks for.
 - **audit_records** (R-08): `id` bigint identity, `at`, `principal_type`, `principal_id`, `interface`, `action`, `target`, `result`, `application_id` nullable, `request_id`, `details` jsonb. Append-only: the application database role has INSERT and SELECT only.
 - **Isolation** (ADR-007): every application-owned table has `application_id NOT NULL`, and row-level security policies restrict rows to `current_setting('starpath.application_id')`, set per transaction by `core/store`. Cache keys are prefixed `app:<application_id>:`. Tests check cross-application access on every table (FR-005).
 - **Credentials:** `sp_<kind>_<prefix>_<secret>`, where kind is `app`, `agt` or `op`, prefix is 8 lowercase alphanumerics (stored, shown in lists) and secret 32 random bytes in base64url (shown once, stored as an argon2id hash). Every request looks the credential up by prefix, so revocation and expiry apply from the next request; only the argon2id check may be cached in memory.
