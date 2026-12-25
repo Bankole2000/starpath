@@ -18,7 +18,7 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `starpath data import [--synthetic] [--source-url] [--checksum-url] [--region] [--licence] [--if-absent]`: imports the dataset configured in `starpath.yaml` (flags override it), or the synthetic town offline, through the pipeline. Progress goes to stderr; the result is the new dataset version (`dataset-version.v1.json`), or a summary with its ID, region, size, counts and bounding box.
 - `starpath data versions` (`dataset-version-list.v1.json`) and `starpath data validate <version>` (`dataset-check.v1.json`; exit 1 with `DATASET_CHECKSUM_MISMATCH` when the stored file changed).
 ### Changed
-- `starpath docs --json` lists the gateway error codes added for M2 (`AUTH_UNAUTHENTICATED`, `AUTH_FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `RATE_LIMITED`, `DEPENDENCY_UNAVAILABLE`).
+- `starpath docs --json` lists the gateway error codes added for M2 (`AUTH_UNAUTHENTICATED`, `AUTH_FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `RATE_LIMITED`, `DEPENDENCY_UNAVAILABLE`, `APPROVAL_ALREADY_DECIDED`); exit code 5 means an approval request is pending.
 - The deployment bundle `starpath init` writes includes the gateway and MCP services (off until M2's gateway is released; `COMPOSE_PROFILES=gateway` starts them), and `starpath.yaml` has a `gateway` section (port 19480, CORS origins).
 ### Fixed
 ### Removed

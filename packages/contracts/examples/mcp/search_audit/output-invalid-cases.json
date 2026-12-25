@@ -1,0 +1,3 @@
+[
+  {"description": "bad record", "expectPaths": ["/items/0"], "document": {"items": [{"id": 0}]}}
+]

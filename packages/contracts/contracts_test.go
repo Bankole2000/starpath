@@ -44,6 +44,13 @@ var typeFor = map[string]func() any{
 	contracts.SchemaAuditRecord:        func() any { return new(gen.AuditRecord) },
 	contracts.SchemaAuditRecordList:    func() any { return new(gen.AuditRecordList) },
 	contracts.SchemaWhoami:             func() any { return new(gen.Whoami) },
+
+	contracts.SchemaApprovalRequest:        func() any { return new(gen.ApprovalRequest) },
+	contracts.SchemaApprovalRequestList:    func() any { return new(gen.ApprovalRequestList) },
+	contracts.SchemaApprovalDecision:       func() any { return new(gen.ApprovalDecision) },
+	contracts.SchemaMeta:                   func() any { return new(gen.Meta) },
+	contracts.SchemaAuditSearch:            func() any { return new(gen.AuditSearch) },
+	contracts.SchemaRevokeCredentialResult: func() any { return new(gen.RevokeCredentialResult) },
 }
 
 func TestEverySchemaCompilesAndHasExamples(t *testing.T) {

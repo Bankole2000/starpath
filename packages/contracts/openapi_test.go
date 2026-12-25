@@ -3,6 +3,7 @@ package contracts_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,9 @@ import (
 	"github.com/Bankole2000/starpath/packages/contracts"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 )
+
+// publicPaths are the only operations that need no credential (docs/ROADMAP.md, M2 wave contract).
+var publicPaths = []string{"/healthz", "/v1/meta", "/v1/openapi.yaml", "/v1/schemas/{name}"}
 
 var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
@@ -175,8 +179,9 @@ func TestOpenAPISecurityAndErrors(t *testing.T) {
 		security, hasOwn := op["security"].([]any)
 		public := hasOwn && len(security) == 0
 		if public {
-			if !strings.HasSuffix(name, "/healthz") {
-				t.Errorf("%s is unauthenticated; only /healthz may be", name)
+			_, path, _ := strings.Cut(name, " ")
+			if !slices.Contains(publicPaths, path) {
+				t.Errorf("%s is unauthenticated; only %v may be", name, publicPaths)
 			}
 			continue
 		}
@@ -226,6 +231,9 @@ func TestOpenAPISecurityAndErrors(t *testing.T) {
 			t.Errorf("response %s has no example", key)
 			continue
 		}
+		if ref, _ := resolvePointer(r, "#/content/application~1json/schema/$ref"); ref != "../schemas/"+contracts.SchemaError {
+			continue // not an error response (e.g. ApprovalPending); its example is checked against its own schema
+		}
 		if err := contracts.Validate(contracts.SchemaError, ex); err != nil {
 			t.Errorf("response %s example: %v", key, err)
 			continue
@@ -268,7 +276,7 @@ func TestOpenAPIExamplesMatchTheirSchemas(t *testing.T) {
 
 func TestErrorCodesUsedOverHTTPHaveAStatus(t *testing.T) {
 	for _, code := range []gen.ErrorCode{gen.ErrAuthUnauthenticated, gen.ErrAuthForbidden, gen.ErrNotFound, gen.ErrValidationFailed,
-		gen.ErrConflict, gen.ErrRateLimited, gen.ErrDependencyUnavailable, gen.ErrInternal} {
+		gen.ErrConflict, gen.ErrRateLimited, gen.ErrDependencyUnavailable, gen.ErrInternal, gen.ErrApprovalAlreadyDecided} {
 		info := gen.Errors[code]
 		if info.HTTPStatus == 0 {
 			t.Errorf("%s has no HTTP status", code)
@@ -280,5 +288,41 @@ func TestErrorCodesUsedOverHTTPHaveAStatus(t *testing.T) {
 		if info.ExitCode != want {
 			t.Errorf("%s: exit code %d; the M2 wave contract gives %d", code, info.ExitCode, want)
 		}
+	}
+}
+
+// The approval flow (docs/ROADMAP.md, M2 wave contract): the endpoints exist, deciding needs
+// approvals:decide, and every action an approval policy can cover answers 202 with the request.
+func TestOpenAPIApprovals(t *testing.T) {
+	ops := operations(loadOpenAPI(t, contracts.OpenAPIGateway))
+	for _, name := range []string{"GET /v1/approvals", "GET /v1/approvals/{id}"} {
+		if _, ok := ops[name]; !ok {
+			t.Errorf("%s is missing", name)
+		}
+	}
+	for _, name := range []string{"POST /v1/approvals/{id}/approve", "POST /v1/approvals/{id}/decline"} {
+		op, ok := ops[name]
+		if !ok {
+			t.Errorf("%s is missing", name)
+			continue
+		}
+		security, _ := op["security"].([]any)
+		if len(security) != 1 || fmt.Sprint(security[0]) != "map[bearer:[approvals:decide]]" {
+			t.Errorf("%s: security %v, want bearer approvals:decide only", name, security)
+		}
+		if ref, _ := resolvePointer(op, "#/responses/409/$ref"); ref != "#/components/responses/AlreadyDecided" {
+			t.Errorf("%s: 409 is %v, want AlreadyDecided", name, ref)
+		}
+	}
+	for _, name := range []string{"POST /v1/agents", "PATCH /v1/agents/{id}", "POST /v1/credentials", "POST /v1/credentials/{id}/revoke"} {
+		if ref, _ := resolvePointer(ops[name], "#/responses/202/$ref"); ref != "#/components/responses/ApprovalPending" {
+			t.Errorf("%s: 202 is %v, want ApprovalPending", name, ref)
+		}
+	}
+	if gen.Errors[gen.ErrApprovalAlreadyDecided].HTTPStatus != 409 {
+		t.Error("APPROVAL_ALREADY_DECIDED must be 409")
+	}
+	if gen.Errors[gen.ErrApprovalRequired].ExitCode != 5 {
+		t.Error("a pending approval exits 5")
 	}
 }

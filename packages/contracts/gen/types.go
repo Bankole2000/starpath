@@ -136,12 +136,101 @@ type AppliedMigration struct {
 	Version int `json:"version" yaml:"version"`
 }
 
+// Optional request body of `POST /v1/approvals/{id}/approve` and `/decline`: the
+// operator's reason, kept with the request and in its audit record.
+type ApprovalDecision struct {
+	// Reason corresponds to the JSON schema field "reason".
+	Reason *string `json:"reason,omitempty,omitzero" yaml:"reason,omitempty"`
+}
+
 // Actions this agent may only request, never run: each needs an operator's
 // approval (BR-003).
 type ApprovalPolicy struct {
 	// Require corresponds to the JSON schema field "require".
 	Require []Action `json:"require,omitempty,omitzero" yaml:"require,omitempty"`
 }
+
+// An approval request (R-09, BR-003, docs/ROADMAP.md, M2 wave contract). A
+// sensitive action requested by an application or agent runs only after an
+// operator approves it, and then exactly once; the gateway answers the request
+// with 202 and this body. `pending` requests have no decision; `approved`,
+// `declined` and `failed` ones have `decidedBy` and `decidedAt`; `approved` and
+// `failed` ones have the operation's `result`.
+type ApprovalRequest struct {
+	// The action that needs approval, as in audit records, e.g. `credentials.revoke`.
+	Action string `json:"action" yaml:"action"`
+
+	// The application the request belongs to; absent for operator-owned agents.
+	ApplicationID *string `json:"applicationId,omitempty,omitzero" yaml:"applicationId,omitempty"`
+
+	// CreatedAt corresponds to the JSON schema field "createdAt".
+	CreatedAt time.Time `json:"createdAt" yaml:"createdAt"`
+
+	// DecidedAt corresponds to the JSON schema field "decidedAt".
+	DecidedAt *time.Time `json:"decidedAt,omitempty,omitzero" yaml:"decidedAt,omitempty"`
+
+	// DecidedBy corresponds to the JSON schema field "decidedBy".
+	DecidedBy *PrincipalRef `json:"decidedBy,omitempty,omitzero" yaml:"decidedBy,omitempty"`
+
+	// `createdAt` plus APPROVAL_TTL_HOURS (default 24).
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
+
+	// `apr_` and 16 lowercase hexadecimal digits.
+	ID string `json:"id" yaml:"id"`
+
+	// The interface the request came through.
+	Interface *ApprovalRequestInterface `json:"interface,omitempty,omitzero" yaml:"interface,omitempty"`
+
+	// Dry-run preview: what would change if the request is approved. Never secrets.
+	Preview ApprovalRequestPreview `json:"preview" yaml:"preview"`
+
+	// The operator's reason for the decision, when given.
+	Reason *string `json:"reason,omitempty,omitzero" yaml:"reason,omitempty"`
+
+	// RequestedBy corresponds to the JSON schema field "requestedBy".
+	RequestedBy PrincipalRef `json:"requestedBy" yaml:"requestedBy"`
+
+	// What the approved operation returned (e.g. the revoked credential), or the
+	// error body (`error.v1.json`) when it failed. Never secrets.
+	Result ApprovalRequestResult `json:"result,omitempty,omitzero" yaml:"result,omitempty"`
+
+	// `expired` when no operator decided before `expiresAt`; `failed` when it was
+	// approved but the operation failed (the error body is in `result`).
+	Status ApprovalRequestStatus `json:"status" yaml:"status"`
+
+	// What the action is on, e.g. `credential:<id>`.
+	Target string `json:"target" yaml:"target"`
+}
+
+type ApprovalRequestInterface string
+
+const ApprovalRequestInterfaceCli ApprovalRequestInterface = "cli"
+const ApprovalRequestInterfaceMcp ApprovalRequestInterface = "mcp"
+const ApprovalRequestInterfaceRest ApprovalRequestInterface = "rest"
+
+// `GET /v1/approvals`: one page of approval requests, newest first.
+type ApprovalRequestList struct {
+	// Matching approval requests.
+	Items []ApprovalRequest `json:"items" yaml:"items"`
+
+	// Pass as `cursor` to get the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty,omitzero" yaml:"nextCursor,omitempty"`
+}
+
+// Dry-run preview: what would change if the request is approved. Never secrets.
+type ApprovalRequestPreview map[string]interface{}
+
+// What the approved operation returned (e.g. the revoked credential), or the error
+// body (`error.v1.json`) when it failed. Never secrets.
+type ApprovalRequestResult map[string]interface{}
+
+type ApprovalRequestStatus string
+
+const ApprovalRequestStatusApproved ApprovalRequestStatus = "approved"
+const ApprovalRequestStatusDeclined ApprovalRequestStatus = "declined"
+const ApprovalRequestStatusExpired ApprovalRequestStatus = "expired"
+const ApprovalRequestStatusFailed ApprovalRequestStatus = "failed"
+const ApprovalRequestStatusPending ApprovalRequestStatus = "pending"
 
 // One audit record (R-08): append-only.
 type AuditRecord struct {
@@ -209,6 +298,28 @@ const AuditRecordResultDenied AuditRecordResult = "denied"
 const AuditRecordResultFailed AuditRecordResult = "failed"
 const AuditRecordResultOk AuditRecordResult = "ok"
 const AuditRecordResultPending AuditRecordResult = "pending"
+
+// Filters of an audit search: the query of `GET /v1/audit` and the input of the
+// MCP tool `search_audit`. Every filter is optional.
+type AuditSearch struct {
+	// Action name, e.g. `credentials.revoke`.
+	Action *string `json:"action,omitempty,omitzero" yaml:"action,omitempty"`
+
+	// Principal ID of the actor.
+	Actor *string `json:"actor,omitempty,omitzero" yaml:"actor,omitempty"`
+
+	// The `nextCursor` of the previous page.
+	Cursor *string `json:"cursor,omitempty,omitzero" yaml:"cursor,omitempty"`
+
+	// Page size, at most SEARCH_MAX_RESULTS (default 50).
+	Limit *int `json:"limit,omitempty,omitzero" yaml:"limit,omitempty"`
+
+	// Since corresponds to the JSON schema field "since".
+	Since *time.Time `json:"since,omitempty,omitzero" yaml:"since,omitempty"`
+
+	// Until corresponds to the JSON schema field "until".
+	Until *time.Time `json:"until,omitempty,omitzero" yaml:"until,omitempty"`
+}
 
 // A deployment's starpath.yaml (docs/ROADMAP.md, M1 and M2 wave contracts).
 // Secrets never appear here: they live in the secrets/ folder beside it.
@@ -612,6 +723,23 @@ type Logs struct {
 
 type LogsLinesElem map[string]interface{}
 
+// `GET /v1/meta` (unauthenticated): the API version and the oldest CLI version the
+// gateway supports. The CLI warns when its own version is older than
+// `minimumCliVersion`.
+type Meta struct {
+	// The REST API version, the path prefix without its slash.
+	ApiVersion string `json:"apiVersion" yaml:"apiVersion"`
+
+	// The MCP protocol revision the `/mcp` endpoint implements (`mcp/tools.v1.json`).
+	McpProtocolVersion *string `json:"mcpProtocolVersion,omitempty,omitzero" yaml:"mcpProtocolVersion,omitempty"`
+
+	// Semantic version of the oldest supported CLI.
+	MinimumCliVersion string `json:"minimumCliVersion" yaml:"minimumCliVersion"`
+
+	// The gateway's version (`dev` for a development build).
+	ServerVersion string `json:"serverVersion" yaml:"serverVersion"`
+}
+
 // Output of `pipeline migrate up --json` (docs/ROADMAP.md, M1 wave contract): the
 // migrations this run applied (empty when the schema was already current) and the
 // schema version afterwards.
@@ -623,6 +751,24 @@ type MigrationResult struct {
 	Version int `json:"version" yaml:"version"`
 }
 
+// A principal: who requested or decided.
+type PrincipalRef struct {
+	// Name corresponds to the JSON schema field "name".
+	Name *string `json:"name,omitempty,omitzero" yaml:"name,omitempty"`
+
+	// PrincipalID corresponds to the JSON schema field "principalId".
+	PrincipalID string `json:"principalId" yaml:"principalId"`
+
+	// PrincipalType corresponds to the JSON schema field "principalType".
+	PrincipalType PrincipalRefPrincipalType `json:"principalType" yaml:"principalType"`
+}
+
+type PrincipalRefPrincipalType string
+
+const PrincipalRefPrincipalTypeAgent PrincipalRefPrincipalType = "agent"
+const PrincipalRefPrincipalTypeApplication PrincipalRefPrincipalType = "application"
+const PrincipalRefPrincipalTypeOperator PrincipalRefPrincipalType = "operator"
+
 // Per-credential token bucket. Missing values use RATE_LIMIT_DEFAULT_RPS (50) and
 // RATE_LIMIT_DEFAULT_BURST (100).
 type RateLimit struct {
@@ -631,6 +777,17 @@ type RateLimit struct {
 
 	// Requests per second, sustained.
 	Rps *int `json:"rps,omitempty,omitzero" yaml:"rps,omitempty"`
+}
+
+// Structured result of the MCP tool `revoke_credential`: the revoked credential,
+// or the pending approval request when the revocation needs an operator's approval
+// (nothing was revoked yet).
+type RevokeCredentialResult struct {
+	// ApprovalRequest corresponds to the JSON schema field "approvalRequest".
+	ApprovalRequest *ApprovalRequest `json:"approvalRequest,omitempty,omitzero" yaml:"approvalRequest,omitempty"`
+
+	// Credential corresponds to the JSON schema field "credential".
+	Credential *Credential `json:"credential,omitempty,omitzero" yaml:"credential,omitempty"`
 }
 
 type Scope string

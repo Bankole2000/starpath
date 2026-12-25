@@ -16,6 +16,13 @@ info:
     Schemas are referenced from `../schemas/`, beside this file in `packages/contracts`. Served
     by the gateway, this document and the schemas are under `/v1/` (`/v1/openapi.yaml`,
     `/v1/schemas/{name}`).
+
+    A sensitive action requested by an application or agent (APPROVAL_REQUIRED_ACTIONS, or the
+    agent's approval policy) does not run. It answers 202 with a pending approval request, which
+    an operator approves or declines under /v1/approvals.
+
+    The gateway also proxies /mcp to the MCP server (Streamable HTTP). Its tools, resources and
+    prompts are in packages/contracts/mcp/tools.v1.json, not in this document.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -33,6 +40,12 @@ tags:
     description: Scoped, expiring, revocable credentials (R-07, FT-015, FT-018).
   - name: audit
     description: The append-only audit trail (R-08, FT-021, FT-022).
+  - name: approvals
+    description: Human approval of sensitive actions (R-09, FT-027, FT-028, BR-003).
+  - name: operations
+    description: Deployment health and metrics (FT-025, FT-026).
+  - name: contracts
+    description: This document and its schemas, for agents and clients (FT-029).
 security:
   - bearer: []
 paths:
@@ -57,6 +70,96 @@ paths:
                     type: string
                     const: ok
               example: { status: ok }
+  /v1/meta:
+    get:
+      operationId: getMeta
+      tags: [meta]
+      summary: API version and the oldest supported CLI
+      description: Unauthenticated, so a client can check compatibility before it has a credential.
+      security: []
+      responses:
+        "200":
+          description: The gateway's versions.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/meta.v1.json" }
+              example: { apiVersion: v1, serverVersion: 0.2.0, minimumCliVersion: 0.2.0, mcpProtocolVersion: "2026-07-28" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/openapi.yaml:
+    get:
+      operationId: getOpenAPI
+      tags: [contracts]
+      summary: This document
+      description: |
+        Unauthenticated. Equal to packages/contracts/openapi/gateway.v1.yaml, except that schema
+        references point to schemas/<name> (relative to /v1/) instead of ../schemas/<name>.
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document.
+          content:
+            application/yaml:
+              schema: { type: string }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/schemas/{name}:
+    get:
+      operationId: getSchema
+      tags: [contracts]
+      summary: One JSON Schema referenced by this document
+      description: Unauthenticated. Equal to packages/contracts/schemas/<name>.
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Schema file name, e.g. approval-request.v1.json.
+          schema: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*\.v[1-9][0-9]*\.json$' }
+      responses:
+        "200":
+          description: The schema.
+          content:
+            application/schema+json:
+              schema: { type: object }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/health:
+    get:
+      operationId: getHealth
+      tags: [operations]
+      summary: Health of every service of the deployment
+      description: The same report as `starpath status --json`, from inside the deployment.
+      security:
+        - bearer: ["health:read"]
+      responses:
+        "200":
+          description: The deployment's health; `healthy` is false when any service is not.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/status.v1.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /metrics:
+    get:
+      operationId: getMetrics
+      tags: [operations]
+      summary: Prometheus metrics
+      description: The gateway's metrics in the Prometheus text exposition format.
+      security:
+        - bearer: ["metrics:read"]
+      responses:
+        "200":
+          description: The metrics.
+          content:
+            text/plain:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
   /v1/whoami:
     get:
       operationId: getWhoami
@@ -220,6 +323,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/agent.v1.json" }
+        "202": { $ref: "#/components/responses/ApprovalPending" }
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -267,6 +371,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/agent.v1.json" }
+        "202": { $ref: "#/components/responses/ApprovalPending" }
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -328,6 +433,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/issued-credential.v1.json" }
+        "202": { $ref: "#/components/responses/ApprovalPending" }
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -345,8 +451,9 @@ paths:
       description: |
         Requests with the credential fail from the next one. Revoking an already revoked credential
         returns it unchanged. Privileged and audited (`credentials.revoke`). When an application or
-        agent revokes another principal's credential, the request needs approval (added with the
-        approvals endpoints).
+        agent revokes another principal's credential (APPROVAL_REQUIRED_ACTIONS, by default), or
+        its approval policy lists credentials.revoke, nothing is revoked yet: it answers 202 with a
+        pending approval request.
       security:
         - bearer: ["credentials:revoke"]
       responses:
@@ -355,6 +462,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "../schemas/credential.v1.json" }
+        "202": { $ref: "#/components/responses/ApprovalPending" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -398,6 +506,116 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
         "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/approvals:
+    get:
+      operationId: listApprovals
+      tags: [approvals]
+      summary: List approval requests
+      description: |
+        Newest first. Operators see every request; applications and agents see only the requests
+        they made.
+      security:
+        - bearer: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, declined, expired, failed] }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of approval requests.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/approval-request-list.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/approvals/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalID"
+    get:
+      operationId: getApproval
+      tags: [approvals]
+      summary: Get an approval request
+      description: Operators see any request; applications and agents only the requests they made.
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: The approval request.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/approval-request.v1.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/approvals/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalID"
+    post:
+      operationId: approveApproval
+      tags: [approvals]
+      summary: Approve a pending request, which runs its operation once
+      description: |
+        Runs the stored operation exactly once and records its result, as status `approved`
+        with the operation's result or `failed` with its error body. Operators only
+        (`approvals:decide` is never granted to applications or agents). Audited
+        (`approvals.approve`).
+      security:
+        - bearer: ["approvals:decide"]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schemas/approval-decision.v1.json" }
+      responses:
+        "200":
+          description: The decided request.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/approval-request.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/AlreadyDecided" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /v1/approvals/{id}/decline:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalID"
+    post:
+      operationId: declineApproval
+      tags: [approvals]
+      summary: Decline a pending request; its operation never runs
+      description: Operators only. Audited (`approvals.decline`).
+      security:
+        - bearer: ["approvals:decide"]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schemas/approval-decision.v1.json" }
+      responses:
+        "200":
+          description: The declined request.
+          content:
+            application/json:
+              schema: { $ref: "../schemas/approval-request.v1.json" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/AlreadyDecided" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
 components:
   securitySchemes:
     bearer:
@@ -413,6 +631,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ApprovalID:
+      name: id
+      in: path
+      required: true
+      description: "Approval request ID, apr_ and 16 hexadecimal digits."
+      schema: { type: string, pattern: '^apr_[0-9a-f]{16}$' }
     Cursor:
       name: cursor
       in: query
@@ -431,6 +655,39 @@ components:
       description: The request's ID, from `X-Request-ID` or generated; quote it when reporting a problem.
       schema: { type: string }
   responses:
+    ApprovalPending:
+      description: |
+        The action needs an operator's approval and has not run (BR-003). The body is the pending
+        approval request, with a dry-run preview of what would change. The CLI's `--dry-run`,
+        `--yes` and `--non-interactive` never satisfy an approval, and the CLI exits 5 while the
+        request is pending. Audited (`approvals.request`, result `pending`).
+      headers:
+        Location:
+          description: "The approval request, /v1/approvals/{id}."
+          schema: { type: string }
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/approval-request.v1.json" }
+          example:
+            id: apr_3f9c2a7b1e4d8c06
+            status: pending
+            action: credentials.revoke
+            target: "credential:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+            preview: { credential: { id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d, prefix: k3x9q2ab, principalType: application }, change: "revokedAt is set; requests with this credential fail from the next one" }
+            requestedBy: { principalType: agent, principalId: 5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9, name: ops-assistant }
+            interface: rest
+            applicationId: 2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b
+            createdAt: "2026-12-13T10:00:00Z"
+            expiresAt: "2026-12-14T10:00:00Z"
+    AlreadyDecided:
+      description: "The approval request was already approved, declined or failed, or has expired (APPROVAL_ALREADY_DECIDED)."
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.v1.json" }
+          example: { error: { code: APPROVAL_ALREADY_DECIDED, message: This approval request has already been decided or has expired., details: { status: approved } } }
     Unauthenticated:
       description: Missing, unknown, expired or revoked credential (`AUTH_UNAUTHENTICATED`).
       headers:

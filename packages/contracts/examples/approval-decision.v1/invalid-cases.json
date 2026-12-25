@@ -1,0 +1,4 @@
+[
+  {"description": "empty reason", "expectPaths": ["/reason"], "document": {"reason": ""}},
+  {"description": "unknown property", "expectPaths": [""], "document": {"approve": true}}
+]

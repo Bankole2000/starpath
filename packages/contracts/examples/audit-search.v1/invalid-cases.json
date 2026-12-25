@@ -1,0 +1,6 @@
+[
+  {"description": "bad action", "expectPaths": ["/action"], "document": {"action": "Revoke"}},
+  {"description": "bad time", "expectPaths": ["/since"], "document": {"since": "yesterday"}},
+  {"description": "zero limit", "expectPaths": ["/limit"], "document": {"limit": 0}},
+  {"description": "unknown filter", "expectPaths": [""], "document": {"target": "x"}}
+]

@@ -1,0 +1,6 @@
+[
+  {"description": "minimum CLI version missing", "expectPaths": [""], "document": {"apiVersion": "v1", "serverVersion": "0.2.0"}},
+  {"description": "not a semantic version", "expectPaths": ["/minimumCliVersion"], "document": {"apiVersion": "v1", "serverVersion": "0.2.0", "minimumCliVersion": "v0.2"}},
+  {"description": "bad api version", "expectPaths": ["/apiVersion"], "document": {"apiVersion": "1", "serverVersion": "0.2.0", "minimumCliVersion": "0.2.0"}},
+  {"description": "bad protocol revision", "expectPaths": ["/mcpProtocolVersion"], "document": {"apiVersion": "v1", "serverVersion": "0.2.0", "minimumCliVersion": "0.2.0", "mcpProtocolVersion": "latest"}}
+]
