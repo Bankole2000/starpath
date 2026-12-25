@@ -158,6 +158,7 @@ func TestEachApplicationSeesOnlyItsOwnRows(t *testing.T) {
 				{"agents", "SELECT owner_application_id::text FROM agents"},
 				{"credentials", "SELECT CASE principal_type WHEN 'application' THEN principal_id::text ELSE (SELECT owner_application_id::text FROM agents a WHERE a.id = c.principal_id) END FROM credentials c"},
 				{"audit_records", "SELECT application_id::text FROM audit_records"},
+				{"approval_requests", "SELECT application_id::text FROM approval_requests"},
 			} {
 				owners := strings1(t, ctx, tx, q.sql)
 				if len(owners) == 0 {
@@ -181,7 +182,7 @@ func TestEachApplicationSeesOnlyItsOwnRows(t *testing.T) {
 		if _, err := tx.Exec(ctx, "SET LOCAL ROLE "+store.AppRole); err != nil {
 			return err
 		}
-		for _, table := range []string{"applications", "agents", "credentials", "audit_records"} {
+		for _, table := range []string{"applications", "agents", "credentials", "audit_records", "approval_requests"} {
 			var n int
 			if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 				return err
@@ -220,6 +221,46 @@ func TestAnApplicationCannotWriteRowsForAnother(t *testing.T) {
 		tag, err := tx.Exec(ctx, "UPDATE agents SET name = 'renamed' WHERE owner_application_id = $1", appB)
 		if err == nil && tag.RowsAffected() != 0 {
 			t.Errorf("application A updated %d agents of application B", tag.RowsAffected())
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheApplicationRoleCannotForgeOrRewriteApprovalRequests(t *testing.T) {
+	ctx, pool := migrated(t)
+	seed(t, ctx, pool)
+
+	// A request for another application violates row-level security.
+	err := store.InApplication(ctx, pool, appA, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO approval_requests (id, requested_by_type, requested_by_id, application_id, action, target, operation, expires_at)
+			VALUES ('apr_00000000000000ff', 'application', $1::text, $1::uuid, 'credentials.revoke', 'credential:x', '{}', now() + interval '1 day')`, appB)
+		return err
+	})
+	wantSQLState(t, err, "42501")
+
+	// What a request asks for, and the request itself, can't be changed or removed.
+	for _, stmt := range []string{
+		"UPDATE approval_requests SET operation = '{\"params\": {}}'",
+		"UPDATE approval_requests SET action = 'agents.update'",
+		"UPDATE approval_requests SET expires_at = now() + interval '1 year'",
+		"UPDATE approval_requests SET requested_by_id = 'someone-else'",
+		"DELETE FROM approval_requests",
+	} {
+		err := store.InApplication(ctx, pool, appA, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, stmt)
+			return err
+		})
+		wantSQLState(t, err, "42501") // permission denied
+	}
+
+	// Another application's request is invisible to a decision's update.
+	err = store.InApplication(ctx, pool, appA, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, "UPDATE approval_requests SET status = 'declined', decided_by_type = 'operator', decided_by_id = 'x', decided_at = now() WHERE application_id = $1", appB)
+		if err == nil && tag.RowsAffected() != 0 {
+			t.Errorf("application A decided %d requests of application B", tag.RowsAffected())
 		}
 		return err
 	})
@@ -357,6 +398,7 @@ func seed(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 			"INSERT INTO credentials (id, principal_type, principal_id, prefix, secret_hash) VALUES (gen_random_uuid(), 'application', $1::text::uuid, 'sp_app_' || left($1::text, 8) || right($1::text, 1), 'hash')",
 			"INSERT INTO credentials (id, principal_type, principal_id, prefix, secret_hash) SELECT gen_random_uuid(), 'agent', id, 'sp_agt_' || right($1::text, 1), 'hash' FROM agents WHERE owner_application_id = $1::text::uuid",
 			"INSERT INTO audit_records (principal_type, principal_id, interface, action, result, application_id) VALUES ('application', $1::text, 'test', 'seed', 'ok', $1::text::uuid)",
+			"INSERT INTO approval_requests (id, requested_by_type, requested_by_id, application_id, action, target, operation, expires_at) VALUES ('apr_' || left(md5($1::text), 16), 'application', $1::text, $1::text::uuid, 'credentials.revoke', 'credential:x', '{}', now() + interval '1 day')",
 		}
 		for _, s := range stmts {
 			if _, err := pool.Exec(ctx, s, app); err != nil {
