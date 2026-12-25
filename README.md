@@ -150,11 +150,12 @@ This section is the single source of truth for project commands. Other documents
 
 ### gateway
 Created in M2.
-- Run locally: `go run ./apps/gateway/cmd/gateway`
-- Test: `cd apps/gateway && go test ./...`
+- Run locally: `go run ./apps/gateway/cmd/gateway` (settings from the environment, see `apps/gateway/.env.example`; it needs PostGIS, Redis and an operator token file)
+- Health: `go run ./apps/gateway/cmd/gateway healthcheck` (asks a running gateway's `/healthz`; exit 4 when it doesn't answer)
+- Test: `cd apps/gateway && go test ./...` (integration tests need `STARPATH_TEST_DATABASE_URL` and `STARPATH_TEST_REDIS_URL`, from `docker compose up -d`)
 - Lint: `cd apps/gateway && golangci-lint run`
 - Typecheck: N/A (compiled by Build)
-- Build: `cd apps/gateway && go build ./... && docker build -t starpath-gateway:dev .`
+- Build: `cd apps/gateway && go build ./...`; image, from the repository root: `docker build -f apps/gateway/Dockerfile -t starpath-gateway:dev .`
 - Migrations: N/A (owned by `packages/core`, applied by `pipeline migrate`)
 
 ### mcp

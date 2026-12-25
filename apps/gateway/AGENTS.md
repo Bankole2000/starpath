@@ -9,7 +9,7 @@ These instructions add to the repository root `AGENTS.md`; they never relax it. 
 - Depends on: packages/core (`authz`, `audit`, `approvals`, `store`, `log`, `errs`, `health`), packages/contracts; PostGIS and Redis on the private network; the `mcp` service.
 
 ## Commands
-Use the `gateway` block in the README [Commands](../../README.md#commands) section (added with the first code). Run them from this folder, or `task` from the repository root.
+Use the `gateway` block in the README [Commands](../../README.md#commands) section. Run them from this folder, or `task` from the repository root.
 
 ## Rules for this app
 - Configuration: secrets (database and Redis passwords, the bootstrap operator token) come from Compose secret files in the deployment (docs/DEPLOYMENT.md) and are never logged.
