@@ -23,13 +23,52 @@ import (
 // through the gateway (M2 wave contract, REST endpoints). Every one uses the target that
 // remote.Resolve chooses: --profile, the deployment folder, or the current profile.
 
-// gateway is the client of the target the command uses.
-func (a *App) gateway() (*remote.Client, error) {
-	userConfig, err := remote.UserConfigPath(a.Env.Getenv)
+// versionCheckTimeout bounds the /v1/meta request of the minimum-version check, so a slow
+// gateway delays a command by at most this long.
+const versionCheckTimeout = 3 * time.Second
+
+// gateway is the client of the target the command uses. It warns (on stderr) when the
+// gateway's /v1/meta says this CLI is older than it supports; a gateway that can't say is
+// left to the command's own request to report.
+func (a *App) gateway(ctx context.Context) (*remote.Client, error) {
+	c, err := a.resolveGateway()
 	if err != nil {
 		return nil, err
 	}
-	t, err := remote.Resolve(remote.ResolveOptions{
+	a.checkVersion(ctx, c)
+	return c, nil
+}
+
+func (a *App) checkVersion(ctx context.Context, c *remote.Client) {
+	ctx, cancel := context.WithTimeout(ctx, versionCheckTimeout)
+	defer cancel()
+	meta, err := c.Meta(ctx)
+	if err != nil {
+		a.Out.Debugf("The version check was skipped: %v", err)
+		return
+	}
+	if w := remote.CheckVersion(a.Env.Build.Version, meta); w != "" {
+		a.Out.Warnf("%s", w)
+	}
+}
+
+// resolveGateway is the client of the target the command uses, without the version check.
+func (a *App) resolveGateway() (*remote.Client, error) {
+	t, err := a.target()
+	if err != nil {
+		return nil, err
+	}
+	a.Out.Debugf("Using %s (%s).", t.Profile, t.URL)
+	return t.Client(a.Env.Build.Version), nil
+}
+
+// target is the gateway the command uses (remote.Resolve).
+func (a *App) target() (remote.Target, error) {
+	userConfig, err := remote.UserConfigPath(a.Env.Getenv)
+	if err != nil {
+		return remote.Target{}, err
+	}
+	return remote.Resolve(remote.ResolveOptions{
 		Profile:        a.Globals.Profile,
 		ConfigPath:     a.configPath(),
 		ConfigExplicit: a.Globals.Config != "",
@@ -37,11 +76,6 @@ func (a *App) gateway() (*remote.Client, error) {
 		Store:          a.store(),
 		Getenv:         a.Env.Getenv,
 	})
-	if err != nil {
-		return nil, err
-	}
-	a.Out.Debugf("Using %s (%s).", t.Profile, t.URL)
-	return t.Client(a.Env.Build.Version), nil
 }
 
 // gatewayCmd marks cmd as one that uses a gateway, so it takes --profile.
@@ -230,7 +264,7 @@ func newAppsCreateCmd(app *App) *cobra.Command {
 					return err
 				})
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -279,7 +313,7 @@ func newAppsListCmd(app *App) *cobra.Command {
 		Short: "List the applications you may see",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -308,9 +342,17 @@ func newAppsListCmd(app *App) *cobra.Command {
 	return gatewayCmd(cmd)
 }
 
+// listFlags adds --limit and --cursor; a negative --limit is a usage error before any
+// request is made.
 func listFlags(cmd *cobra.Command, limit *int, cursor *string) {
 	cmd.Flags().IntVar(limit, "limit", 0, "most results to show (0: the gateway's default)")
 	cmd.Flags().StringVar(cursor, "cursor", "", "continue after the previous page (its nextCursor)")
+	cmd.PreRunE = func(*cobra.Command, []string) error {
+		if *limit < 0 {
+			return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--limit must not be negative."))
+		}
+		return nil
+	}
 }
 
 func nextPage(w io.Writer, next *string) error {
@@ -343,7 +385,7 @@ func newAppsPermissionsCmd(app *App) *cobra.Command {
 					return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--status must be active, suspended or retired."))
 				}
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -418,7 +460,7 @@ func newKeysCreateCmd(app *App) *cobra.Command {
 				}
 				expiresAt = &t
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -469,7 +511,7 @@ func newKeysListCmd(app *App) *cobra.Command {
 		Short: "List an application's credentials (never their secrets)",
 		Args:  oneArg("an application ID or name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -550,7 +592,7 @@ func newKeysRevokeCmd(app *App) *cobra.Command {
 					return errs.New(gen.ErrInterrupted, errs.WithMessage("Cancelled: nothing was revoked."))
 				}
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -616,7 +658,7 @@ func newAgentsRegisterCmd(app *App) *cobra.Command {
 			if cmd.Flags().Changed("require") {
 				in.ApprovalPolicy = policy(require)
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -684,7 +726,7 @@ func newAgentsListCmd(app *App) *cobra.Command {
 		Short: "List the agents you may see",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -728,7 +770,7 @@ func newAgentsPermissionsCmd(app *App) *cobra.Command {
 			"or an unambiguous name.",
 		Args: oneArg("an agent ID or name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -795,7 +837,7 @@ func newAgentsAuditCmd(app *App) *cobra.Command {
 				}
 				q.Set(name, t.UTC().Format(time.RFC3339))
 			}
-			c, err := app.gateway()
+			c, err := app.gateway(cmd.Context())
 			if err != nil {
 				return err
 			}

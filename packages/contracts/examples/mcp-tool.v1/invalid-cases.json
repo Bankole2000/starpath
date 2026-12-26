@@ -1,0 +1,5 @@
+[
+  { "description": "no input schema", "expectPaths": [""], "document": { "name": "get_health" } },
+  { "description": "upper-case name", "expectPaths": ["/name"], "document": { "name": "GetHealth", "inputSchema": { "type": "object" } } },
+  { "description": "unknown field", "expectPaths": [""], "document": { "name": "get_health", "inputSchema": { "type": "object" }, "handler": "x" } }
+]

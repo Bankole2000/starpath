@@ -1,0 +1,6 @@
+{
+  "tools": [
+    { "name": "whoami", "title": "Who am I", "inputSchema": { "type": "object" } },
+    { "name": "get_health", "inputSchema": { "type": "object" }, "outputSchema": { "type": "object" } }
+  ]
+}

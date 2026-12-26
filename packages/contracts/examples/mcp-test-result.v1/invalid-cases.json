@@ -1,0 +1,4 @@
+[
+  { "description": "health missing", "expectPaths": [""], "document": { "profile": "local", "url": "http://127.0.0.1:19480/mcp", "protocolVersion": "2026-07-28", "server": { "name": "starpath", "version": "0.2.0" }, "tools": [] } },
+  { "description": "health not a status", "expectPaths": ["/health"], "document": { "profile": "local", "url": "http://127.0.0.1:19480/mcp", "protocolVersion": "2026-07-28", "server": { "name": "starpath", "version": "0.2.0" }, "tools": [], "health": { "ok": true } } }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "get_health",
+  "title": "Get deployment health",
+  "description": "Each service's state, health and checks.",
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} },
+  "outputSchema": { "type": "object", "required": ["deployment", "healthy", "services"] }
+}
