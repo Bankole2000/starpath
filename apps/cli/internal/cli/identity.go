@@ -176,21 +176,39 @@ func rateLimitFlags(cmd *cobra.Command, rps, burst *int) {
 	cmd.Flags().IntVar(burst, "burst", 0, "requests a credential may send at once (0: the deployment default)")
 }
 
-func rateLimit(cmd *cobra.Command, rps, burst int) (*gen.RateLimit, error) {
-	if !cmd.Flags().Changed("rps") && !cmd.Flags().Changed("burst") {
-		return nil, nil
-	}
+// checkRateLimit refuses negative --rps and --burst, before any request is made.
+func checkRateLimit(rps, burst int) error {
 	if rps < 0 || burst < 0 {
-		return nil, errs.New(gen.ErrUsageInvalid, errs.WithMessage("--rps and --burst must not be negative."))
+		return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--rps and --burst must not be negative."))
+	}
+	return nil
+}
+
+// rateLimit is the rate limit to send: base (the application's current one, or nil) with the
+// flags given laid over it, so changing one value keeps the other. A 0 leaves that value
+// out, which means the deployment default (the contract allows no 0). Nil when neither flag
+// is given.
+func rateLimit(cmd *cobra.Command, base *gen.RateLimit, rps, burst int) *gen.RateLimit {
+	if !cmd.Flags().Changed("rps") && !cmd.Flags().Changed("burst") {
+		return nil
 	}
 	rl := &gen.RateLimit{}
-	if cmd.Flags().Changed("rps") {
-		rl.Rps = &rps
+	if base != nil {
+		rl.Rps, rl.Burst = base.Rps, base.Burst
 	}
-	if cmd.Flags().Changed("burst") {
-		rl.Burst = &burst
+	set := func(name string, v int, field **int) {
+		if !cmd.Flags().Changed(name) {
+			return
+		}
+		if v == 0 {
+			*field = nil
+			return
+		}
+		*field = &v
 	}
-	return rl, nil
+	set("rps", rps, &rl.Rps)
+	set("burst", burst, &rl.Burst)
+	return rl
 }
 
 func newAppsCreateCmd(app *App) *cobra.Command {
@@ -201,11 +219,10 @@ func newAppsCreateCmd(app *App) *cobra.Command {
 		Short: "Create an application (operators)",
 		Args:  oneArg("an application name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rl, err := rateLimit(cmd, rps, burst)
-			if err != nil {
+			if err := checkRateLimit(rps, burst); err != nil {
 				return err
 			}
-			in := gen.ApplicationCreate{Name: args[0], Capabilities: scopes(caps), RateLimit: rl}
+			in := gen.ApplicationCreate{Name: args[0], Capabilities: scopes(caps), RateLimit: rateLimit(cmd, nil, rps, burst)}
 			if app.Globals.DryRun {
 				app.Out.Infof("Dry run: application %q was not created.", in.Name)
 				return app.Out.Result(in, func(w io.Writer) error {
@@ -316,6 +333,16 @@ func newAppsPermissionsCmd(app *App) *cobra.Command {
 			"retired. Changes apply from each credential's next request. <application> is an ID or a name.",
 		Args: oneArg("an application ID or name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkRateLimit(rps, burst); err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("status") {
+				switch status {
+				case "active", "suspended", "retired":
+				default:
+					return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--status must be active, suspended or retired."))
+				}
+			}
 			c, err := app.gateway()
 			if err != nil {
 				return err
@@ -325,30 +352,26 @@ func newAppsPermissionsCmd(app *App) *cobra.Command {
 				return err
 			}
 			patch := map[string]any{}
+			proposed := a
 			if cmd.Flags().Changed("set-capabilities") {
-				patch["capabilities"] = scopes(caps)
+				proposed.Capabilities = scopes(caps)
+				patch["capabilities"] = proposed.Capabilities
 			}
-			rl, err := rateLimit(cmd, rps, burst)
-			if err != nil {
-				return err
-			}
-			if rl != nil {
+			if rl := rateLimit(cmd, a.RateLimit, rps, burst); rl != nil {
+				proposed.RateLimit = rl
 				patch["rateLimit"] = rl
 			}
 			if cmd.Flags().Changed("status") {
-				switch status {
-				case "active", "suspended", "retired":
-					patch["status"] = status
-				default:
-					return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--status must be active, suspended or retired."))
-				}
+				proposed.Status = gen.ApplicationStatus(status)
+				patch["status"] = status
 			}
 			if len(patch) == 0 {
 				return app.Out.Result(a, applicationHuman(a, ""))
 			}
 			if app.Globals.DryRun {
+				// --json prints the change that would be sent; the table shows the result.
 				app.Out.Infof("Dry run: application %q was not changed.", a.Name)
-				return app.Out.Result(a, applicationHuman(a, "Unchanged (dry run):"))
+				return app.Out.Result(patch, applicationHuman(proposed, "Would change"))
 			}
 			var out gen.Application
 			if err := c.Do(cmd.Context(), http.MethodPatch, "/v1/applications/"+url.PathEscape(a.ID), patch, &out); err != nil {
@@ -624,20 +647,25 @@ func newAgentsRegisterCmd(app *App) *cobra.Command {
 	return gatewayCmd(cmd)
 }
 
+// needsApproval is the actions an approval policy lists, or "-".
+func needsApproval(p gen.ApprovalPolicy) string {
+	if len(p.Require) == 0 {
+		return "-"
+	}
+	require := make([]string, len(p.Require))
+	for i, r := range p.Require {
+		require[i] = string(r)
+	}
+	return strings.Join(require, ",")
+}
+
 func agentHuman(a gen.Agent, verb string) func(io.Writer) error {
 	return func(w io.Writer) error {
 		owner := "operator"
 		if a.OwnerApplicationID != nil {
 			owner = "application " + *a.OwnerApplicationID
 		}
-		require := make([]string, len(a.ApprovalPolicy.Require))
-		for i, r := range a.ApprovalPolicy.Require {
-			require[i] = string(r)
-		}
-		needs := strings.Join(require, ",")
-		if needs == "" {
-			needs = "-"
-		}
+		needs := needsApproval(a.ApprovalPolicy)
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		if verb != "" {
 			_, _ = fmt.Fprintf(tw, "%s agent %s.\n", verb, a.Name)
@@ -670,13 +698,13 @@ func newAgentsListCmd(app *App) *cobra.Command {
 					return err
 				}
 				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-				_, _ = fmt.Fprintln(tw, "NAME\tID\tOWNER\tSCOPES")
+				_, _ = fmt.Fprintln(tw, "NAME\tID\tOWNER\tSCOPES\tNEEDS APPROVAL")
 				for _, a := range out.Items {
 					owner := "operator"
 					if a.OwnerApplicationID != nil {
 						owner = *a.OwnerApplicationID
 					}
-					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", a.Name, a.ID, owner, joinScopes(a.Scopes))
+					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", a.Name, a.ID, owner, joinScopes(a.Scopes), needsApproval(a.ApprovalPolicy))
 				}
 				if err := tw.Flush(); err != nil {
 					return err
@@ -709,18 +737,23 @@ func newAgentsPermissionsCmd(app *App) *cobra.Command {
 				return err
 			}
 			patch := map[string]any{}
+			proposed := a
 			if cmd.Flags().Changed("set-scopes") {
-				patch["scopes"] = scopes(scopeFlags)
+				proposed.Scopes = scopes(scopeFlags)
+				patch["scopes"] = proposed.Scopes
 			}
 			if cmd.Flags().Changed("require") {
-				patch["approvalPolicy"] = policy(require)
+				p := policy(require)
+				proposed.ApprovalPolicy = *p
+				patch["approvalPolicy"] = p
 			}
 			if len(patch) == 0 {
 				return app.Out.Result(a, agentHuman(a, ""))
 			}
 			if app.Globals.DryRun {
+				// --json prints the change that would be sent; the table shows the result.
 				app.Out.Infof("Dry run: agent %q was not changed.", a.Name)
-				return app.Out.Result(a, agentHuman(a, "Unchanged (dry run):"))
+				return app.Out.Result(patch, agentHuman(proposed, "Would change"))
 			}
 			var out gen.Agent
 			if err := c.Do(cmd.Context(), http.MethodPatch, "/v1/agents/"+url.PathEscape(a.ID), patch, &out); err != nil {

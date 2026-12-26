@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -50,14 +51,15 @@ func (g *identityGateway) id() string {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012d", g.n)
 }
 
-// caller is the credential's principal: "operator", or the application it belongs to.
+// caller is the credential's principal: "operator", or the application it belongs to. A
+// revoked or expired credential has none.
 func (g *identityGateway) caller(r *http.Request) (string, *gen.Application, bool) {
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if tok == operatorCred {
 		return "operator", nil, true
 	}
 	id, ok := g.secrets[tok]
-	if !ok || g.creds[id].RevokedAt != nil {
+	if !ok || g.creds[id].RevokedAt != nil || (g.creds[id].ExpiresAt != nil && !g.creds[id].ExpiresAt.After(time.Now())) {
 		return "", nil, false
 	}
 	c := g.creds[id]
@@ -105,15 +107,28 @@ func (g *identityGateway) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	operator := who == "operator"
-	can := func(s gen.Scope) bool { return operator || slices.Contains(g.creds[g.secretOf(r)].Scopes, s) }
+	// As the real gateway does, a credential holds its scopes only while its application
+	// still has them as capabilities, so narrowing the application applies at once.
+	can := func(s gen.Scope) bool {
+		return operator || (slices.Contains(g.creds[g.secretOf(r)].Scopes, s) && slices.Contains(app.Capabilities, s))
+	}
 	actorType := "operator"
 	var appID *string
 	if !operator {
 		actorType, appID = "application", &app.ID
 	}
+	raw, _ := io.ReadAll(r.Body)
 	var body map[string]any
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	_ = json.Unmarshal(raw, &body)
 	path := r.URL.Path
+	// Request bodies must be the contract's, as the real gateway requires.
+	if schema := requestSchema(r.Method, path); schema != "" {
+		if err := contracts.ValidateJSON(schema, raw); err != nil {
+			g.t.Errorf("the CLI sent %s %s a body that isn't %s: %v\n%s", r.Method, path, schema, err, raw)
+			g.fail(w, http.StatusBadRequest, gen.ErrValidationFailed)
+			return
+		}
+	}
 	switch {
 	case r.Method == http.MethodPost && path == "/v1/applications":
 		if !operator {
@@ -124,6 +139,9 @@ func (g *identityGateway) serve(w http.ResponseWriter, r *http.Request) {
 		a := &gen.Application{ID: g.id(), Name: body["name"].(string), Status: "active", CreatedAt: time.Now().UTC(), Capabilities: []gen.Scope{}}
 		for _, c := range asList(body["capabilities"]) {
 			a.Capabilities = append(a.Capabilities, gen.Scope(c))
+		}
+		if rl, set := body["rateLimit"].(map[string]any); set {
+			a.RateLimit = asRateLimit(rl)
 		}
 		g.apps[a.ID] = a
 		g.record(actorType, who, "applications.create", "application:"+a.ID, "ok", nil)
@@ -150,12 +168,8 @@ func (g *identityGateway) serve(w http.ResponseWriter, r *http.Request) {
 					a.Capabilities = append(a.Capabilities, gen.Scope(c))
 				}
 			}
-			if rl, set := body["rateLimit"].(map[string]any); set {
-				a.RateLimit = &gen.RateLimit{}
-				if v, ok := rl["rps"].(float64); ok {
-					n := int(v)
-					a.RateLimit.Rps = &n
-				}
+			if rl, set := body["rateLimit"].(map[string]any); set { // replaces the whole limit, as the store does
+				a.RateLimit = asRateLimit(rl)
 			}
 			if s, set := body["status"].(string); set {
 				a.Status = gen.ApplicationStatus(s)
@@ -168,6 +182,13 @@ func (g *identityGateway) serve(w http.ResponseWriter, r *http.Request) {
 		c := &gen.Credential{ID: g.id(), Prefix: fmt.Sprintf("k%07d", g.n), PrincipalType: "application", PrincipalID: pid, Scopes: []gen.Scope{}}
 		for _, s := range asList(body["scopes"]) {
 			c.Scopes = append(c.Scopes, gen.Scope(s))
+		}
+		if v, ok := body["expiresAt"].(string); ok {
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				g.t.Errorf("expiresAt %q: %v", v, err)
+			}
+			c.ExpiresAt = &t
 		}
 		secret := "sp_app_" + c.Prefix + "_" + strings.Repeat("S", 43)
 		g.creds[c.ID], g.secrets[secret] = c, c.ID
@@ -272,6 +293,36 @@ func (g *identityGateway) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		g.fail(w, http.StatusNotFound, gen.ErrNotFound)
 	}
+}
+
+// requestSchema is the contract schema of a request body the fake gateway takes.
+func requestSchema(method, path string) string {
+	switch {
+	case method == http.MethodPost && path == "/v1/applications":
+		return contracts.SchemaApplicationCreate
+	case method == http.MethodPatch && strings.HasPrefix(path, "/v1/applications/"):
+		return contracts.SchemaApplicationUpdate
+	case method == http.MethodPost && path == "/v1/credentials":
+		return contracts.SchemaCredentialCreate
+	case method == http.MethodPost && path == "/v1/agents":
+		return contracts.SchemaAgentCreate
+	case method == http.MethodPatch && strings.HasPrefix(path, "/v1/agents/"):
+		return contracts.SchemaAgentUpdate
+	}
+	return ""
+}
+
+func asRateLimit(m map[string]any) *gen.RateLimit {
+	rl := &gen.RateLimit{}
+	if v, ok := m["rps"].(float64); ok {
+		n := int(v)
+		rl.Rps = &n
+	}
+	if v, ok := m["burst"].(float64); ok {
+		n := int(v)
+		rl.Burst = &n
+	}
+	return rl
 }
 
 func (g *identityGateway) secretOf(r *http.Request) string {
@@ -379,6 +430,11 @@ func TestAppsKeysAndAgentsThroughTheCLI(t *testing.T) {
 	if n := len(listed["items"].([]any)); n != 1 {
 		t.Errorf("agents: %d", n)
 	}
+	// FT-016: the list shows its owner, scopes and approval policy.
+	if r := e.as(t, "acme", "", "agents", "list"); r.code != 0 || !strings.Contains(r.stdout, "NEEDS APPROVAL") ||
+		!strings.Contains(r.stdout, "credentials.revoke") || !strings.Contains(r.stdout, appID) {
+		t.Errorf("agents list:\n%s", r.stdout)
+	}
 	changed := jsonAs(t, contracts.SchemaAgent, e.as(t, "ops", "", "agents", "permissions", "bot", "--set-scopes", "", "--require", "", "--json"))
 	// An empty policy is {} (require is left out when empty).
 	require, _ := changed["approvalPolicy"].(map[string]any)["require"].([]any)
@@ -390,7 +446,10 @@ func TestAppsKeysAndAgentsThroughTheCLI(t *testing.T) {
 		t.Errorf("show: %v", shown)
 	}
 
-	// The operator changes the capabilities and rate limit, and the status shows them.
+	// Before the narrowing, its credential registers agents (agents:write).
+	jsonAs(t, contracts.SchemaAgent, e.as(t, "acme", "", "agents", "register", "bot2", "--json"))
+
+	// The operator narrows the capabilities and changes the rate limit, and the status shows them.
 	narrowed := jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--set-capabilities", "agents:read", "--rps", "5", "--json"))
 	if len(narrowed["capabilities"].([]any)) != 1 || narrowed["rateLimit"] == nil {
 		t.Errorf("narrowed: %v", narrowed)
@@ -398,6 +457,12 @@ func TestAppsKeysAndAgentsThroughTheCLI(t *testing.T) {
 	if r := e.as(t, "ops", "", "apps", "list"); r.code != 0 || !strings.Contains(r.stdout, "acme") || !strings.Contains(r.stdout, "5/s") {
 		t.Errorf("apps list:\n%s", r.stdout)
 	}
+	// TC-021: the next request that needs the removed capability is refused, though the
+	// credential's own scopes still list it; what is left still works.
+	if r := e.as(t, "acme", "", "agents", "register", "bot3", "--json"); r.code != 1 || !strings.Contains(r.stdout, "AUTH_FORBIDDEN") {
+		t.Errorf("agents:write after the narrowing: exit %d %s", r.code, r.stdout)
+	}
+	jsonAs(t, contracts.SchemaAgentList, e.as(t, "acme", "", "agents", "list", "--json"))
 	// Outside its credential's scopes: 403 (exit 1). Only operators create applications.
 	if r := e.as(t, "acme", "", "agents", "audit", "--json"); r.code != 1 || !strings.Contains(r.stdout, "AUTH_FORBIDDEN") {
 		t.Errorf("audit without audit:read: exit %d %s", r.code, r.stdout)
@@ -498,7 +563,9 @@ func TestIdentityCommandUsage(t *testing.T) {
 		code int
 	}{
 		{[]string{"apps", "permissions", "nope"}, 1},                 // NOT_FOUND
-		{[]string{"apps", "permissions", "x", "--status", "zzz"}, 1}, // the app lookup runs first
+		{[]string{"apps", "permissions", "x", "--status", "zzz"}, 2}, // flags are checked before the lookup
+		{[]string{"apps", "permissions", "x", "--rps", "-1"}, 2},
+		{[]string{"apps", "create", "x", "--burst", "-1"}, 2},
 		{[]string{"apps", "keys", "revoke", "not-a-uuid", "--yes"}, 2},
 		{[]string{"apps", "keys", "create", "acme", "--expires-at", "soon"}, 2},
 		{[]string{"agents", "permissions", "ghost"}, 1},
@@ -506,5 +573,99 @@ func TestIdentityCommandUsage(t *testing.T) {
 		if r := e.as(t, "ops", "", c.args...); r.code != c.code {
 			t.Errorf("%v: exit %d, want %d: %s %s", c.args, r.code, c.code, r.stdout, r.stderr)
 		}
+	}
+}
+
+// Changing one rate limit value keeps the other; 0 means the deployment default (the value
+// is left out, as the contract allows no 0); --dry-run shows the change without making it.
+func TestAppsRateLimitAndDryRun(t *testing.T) {
+	e := newRemoteEnv(t)
+	jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "create", "acme", "--rps", "20", "--burst", "40", "--json"))
+	limit := func(doc map[string]any) (rps, burst any) {
+		rl, _ := doc["rateLimit"].(map[string]any)
+		return rl["rps"], rl["burst"]
+	}
+	got := jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--rps", "5", "--json"))
+	if rps, burst := limit(got); rps != 5.0 || burst != 40.0 {
+		t.Errorf("--rps 5: rps %v burst %v, want 5 and 40", rps, burst)
+	}
+	got = jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--burst", "10", "--json"))
+	if rps, burst := limit(got); rps != 5.0 || burst != 10.0 {
+		t.Errorf("--burst 10: rps %v burst %v, want 5 and 10", rps, burst)
+	}
+	got = jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--rps", "0", "--json"))
+	if rps, burst := limit(got); rps != nil || burst != 10.0 {
+		t.Errorf("--rps 0: rps %v burst %v, want the default and 10", rps, burst)
+	}
+	got = jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--burst", "0", "--json"))
+	if rps, burst := limit(got); rps != nil || burst != nil {
+		t.Errorf("--burst 0: rps %v burst %v, want both defaults", rps, burst)
+	}
+	created := jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "create", "zero", "--rps", "0", "--json"))
+	if rps, burst := limit(created); rps != nil || burst != nil {
+		t.Errorf("create --rps 0: %v", created)
+	}
+
+	// --dry-run: --json prints the change, the table the result, and nothing changes.
+	r := e.as(t, "ops", "", "apps", "permissions", "acme", "--status", "suspended", "--rps", "7", "--dry-run", "--json")
+	if r.code != 0 {
+		t.Fatalf("dry run: exit %d %s %s", r.code, r.stdout, r.stderr)
+	}
+	patch := oneJSONDocument(t, r.stdout).(map[string]any)
+	if err := contracts.Validate(contracts.SchemaApplicationUpdate, patch); err != nil || patch["status"] != "suspended" {
+		t.Errorf("dry-run change %v: %v", patch, err)
+	}
+	if r := e.as(t, "ops", "", "apps", "permissions", "acme", "--status", "suspended", "--dry-run"); !strings.Contains(r.stdout, "Would change") ||
+		!strings.Contains(r.stdout, "suspended") {
+		t.Errorf("dry-run table:\n%s", r.stdout)
+	}
+	shown := jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "permissions", "acme", "--json"))
+	if shown["status"] != "active" {
+		t.Errorf("a dry run changed the application: %v", shown)
+	}
+
+	jsonAs(t, contracts.SchemaAgent, e.as(t, "ops", "", "agents", "register", "bot", "--json"))
+	r = e.as(t, "ops", "", "agents", "permissions", "bot", "--require", "credentials.revoke", "--dry-run", "--json")
+	patch = oneJSONDocument(t, r.stdout).(map[string]any)
+	if err := contracts.Validate(contracts.SchemaAgentUpdate, patch); err != nil || patch["approvalPolicy"] == nil {
+		t.Errorf("agent dry-run change %v: %v", patch, err)
+	}
+	if r := e.as(t, "ops", "", "agents", "permissions", "bot", "--require", "credentials.revoke", "--dry-run"); !strings.Contains(r.stdout, "Would change") ||
+		!strings.Contains(r.stdout, "credentials.revoke") {
+		t.Errorf("agent dry-run table:\n%s", r.stdout)
+	}
+	if ag := jsonAs(t, contracts.SchemaAgent, e.as(t, "ops", "", "agents", "permissions", "bot", "--json")); needsApproval(policyOf(ag)) != "-" {
+		t.Errorf("a dry run changed the agent: %v", ag)
+	}
+}
+
+func policyOf(doc map[string]any) gen.ApprovalPolicy {
+	p := gen.ApprovalPolicy{}
+	m, _ := doc["approvalPolicy"].(map[string]any)
+	for _, a := range asList(m["require"]) {
+		p.Require = append(p.Require, gen.Action(a))
+	}
+	return p
+}
+
+// TC-022: --expires-at reaches the gateway, and once the credential has expired the next
+// request is 401.
+func TestExpiredKeyIsRefused(t *testing.T) {
+	e := newRemoteEnv(t)
+	jsonAs(t, contracts.SchemaApplication, e.as(t, "ops", "", "apps", "create", "acme", "--capability", "agents:read", "--json"))
+	issued := jsonAs(t, contracts.SchemaIssuedCredential, e.as(t, "ops", "", "apps", "keys", "create", "acme", "--expires-at", "2030-03-01T00:00:00Z", "--json"))
+	cred := issued["credential"].(map[string]any)
+	if cred["expiresAt"] != "2030-03-01T00:00:00Z" {
+		t.Errorf("expiresAt %v", cred["expiresAt"])
+	}
+	e.addProfile(t, "acme", issued["secret"].(string))
+	jsonAs(t, contracts.SchemaAgentList, e.as(t, "acme", "", "agents", "list", "--json"))
+
+	past := time.Now().Add(-time.Minute)
+	e.gw.mu.Lock()
+	e.gw.creds[cred["id"].(string)].ExpiresAt = &past
+	e.gw.mu.Unlock()
+	if r := e.as(t, "acme", "", "agents", "list", "--json"); r.code != 1 || !strings.Contains(r.stdout, "AUTH_UNAUTHENTICATED") {
+		t.Errorf("expired: exit %d %s", r.code, r.stdout)
 	}
 }
