@@ -26,7 +26,8 @@ import (
 // smaller).
 const MaxResponseBytes = 16 << 20
 
-// DefaultRequestTimeout bounds one request when the command sets no --timeout.
+// DefaultRequestTimeout bounds one request when the command sets no --timeout (its context
+// has no deadline).
 const DefaultRequestTimeout = 30 * time.Second
 
 // Client calls one gateway with one credential.
@@ -38,7 +39,9 @@ type Client struct {
 	Credential string
 	// Version is the CLI's version, sent in User-Agent.
 	Version string
-	// HTTP is the HTTP client; nil means one with DefaultRequestTimeout.
+	// HTTP is the HTTP client; nil means http.DefaultTransport. Redirects are never
+	// followed, whatever client is given: a redirected POST would become a GET, and the
+	// credential could follow it to plain http.
 	HTTP *http.Client
 }
 
@@ -93,24 +96,29 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 	req.Header.Set("X-Request-ID", requestID)
 	req.Header.Set("User-Agent", "starpath-cli/"+orDev(c.Version))
 
-	hc := c.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: DefaultRequestTimeout}
-	}
-	resp, err := hc.Do(req)
+	resp, err := c.httpClient(ctx).Do(req)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return errs.From(ctxErr)
 		}
-		return errs.New(gen.ErrDependencyUnavailable,
+		return errs.Wrap(gen.ErrDependencyUnavailable, err,
 			errs.WithMessage("The gateway at %s can't be reached.", c.BaseURL),
 			errs.WithHint("Check the profile's URL and that the deployment is running (`starpath status` on its host)."),
-			errs.WithDetail("url", c.BaseURL))
+			errs.WithDetail("url", c.BaseURL),
+			errs.WithDetail("cause", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
 	if err != nil {
 		return errs.New(gen.ErrDependencyUnavailable, errs.WithMessage("The gateway's answer was cut off."))
+	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return errs.New(gen.ErrDependencyUnavailable,
+			errs.WithMessage("The gateway at %s answered with a redirect (%d), which the CLI doesn't follow.", c.BaseURL, resp.StatusCode),
+			errs.WithHint("Use the URL it redirects to in the profile: `starpath profile add <name> --url <URL> --force`."),
+			errs.WithDetail("url", c.BaseURL),
+			errs.WithDetail("location", resp.Header.Get("Location")),
+			errs.WithDetail("requestId", requestID))
 	}
 	switch resp.StatusCode {
 	case http.StatusOK, http.StatusCreated:
@@ -133,6 +141,21 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 			errs.WithDetail("approvalRequest", pending))
 	}
 	return responseError(resp, raw, requestID)
+}
+
+// httpClient is c.HTTP (or a default client) that never follows redirects, with
+// DefaultRequestTimeout only when ctx has no deadline, so --timeout can extend it.
+func (c *Client) httpClient(ctx context.Context) *http.Client {
+	hc := &http.Client{}
+	if c.HTTP != nil {
+		copied := *c.HTTP
+		hc = &copied
+	}
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if _, ok := ctx.Deadline(); !ok && hc.Timeout == 0 {
+		hc.Timeout = DefaultRequestTimeout
+	}
+	return hc
 }
 
 // responseError turns an error answer into the error its body names.

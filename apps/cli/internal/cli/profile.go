@@ -85,6 +85,9 @@ func newProfileAddCmd(app *App) *cobra.Command {
 					errs.WithMessage("Profile %q already exists.", name),
 					errs.WithHint("Use --force to replace its URL and credential, or `starpath profile remove "+name+"` first."))
 			}
+			if remote.Cleartext(url) {
+				app.Out.Warnf("%s uses plain http: the credential travels unencrypted. Use https unless the network is private.", url)
+			}
 			cred, err := app.readCredential(name)
 			if err != nil {
 				return err
@@ -108,12 +111,20 @@ func newProfileAddCmd(app *App) *cobra.Command {
 				return app.Out.Result(res, profileHuman(res, "Would add"))
 			}
 			store := app.store()
+			// With --force, keep the old credential so a failed save can put it back:
+			// credentials are shown only once.
+			previous, prevErr := store.Get(name)
 			if err := store.Set(name, cred); err != nil {
 				return err
 			}
 			profiles.Profiles[name] = remote.ProfileEntry{URL: url}
 			if err := profiles.Save(path); err != nil {
-				_ = store.Delete(name) // keep the store and the file in step
+				// Keep the store and the file in step.
+				if prevErr == nil {
+					_ = store.Set(name, previous)
+				} else {
+					_ = store.Delete(name)
+				}
 				return err
 			}
 			return app.Out.Result(res, profileHuman(res, "Added"))
@@ -127,10 +138,17 @@ func newProfileAddCmd(app *App) *cobra.Command {
 
 // readCredential asks for the credential without echo on a terminal, or reads the first
 // line of stdin. It never comes from a flag, so it stays out of shell history and process
-// lists.
+// lists. Stdin that is a terminal is never read plainly, since that would echo the
+// credential: with --json or redirected stdout the prompt still runs (it goes to stderr),
+// and with --non-interactive the command refuses.
 func (a *App) readCredential(name string) (string, error) {
 	var cred string
-	if a.CanPrompt() && a.Env.ReadSecret != nil {
+	if a.Env.StdinTTY {
+		if a.Globals.NonInteractive || a.Env.ReadSecret == nil {
+			return "", errs.New(gen.ErrUsageInvalid,
+				errs.WithMessage("The credential can't be asked for with --non-interactive."),
+				errs.WithHint("Pipe it on stdin: `starpath profile add <name> --url <URL> < credential.txt`."))
+		}
 		v, err := a.Env.ReadSecret(fmt.Sprintf("Credential for %s (sp_…): ", name))
 		if err != nil {
 			return "", errs.Wrap(gen.ErrUsageInvalid, err, errs.WithMessage("The credential could not be read."))

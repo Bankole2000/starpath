@@ -217,6 +217,21 @@ func NormalizeURL(raw string) (string, error) {
 	return strings.TrimRight(u.String(), "/"), nil
 }
 
+// Cleartext reports whether a gateway URL sends the credential unencrypted to another
+// host: plain http to anything but a loopback address or localhost.
+func Cleartext(gatewayURL string) bool {
+	u, err := url.Parse(gatewayURL)
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !ip.IsLoopback()
+}
+
 // Target is where a command sends its requests: a named profile, or the local deployment.
 type Target struct {
 	// Profile is the profile's name, or LocalProfile.
@@ -236,6 +251,9 @@ type ResolveOptions struct {
 	Profile string
 	// ConfigPath is starpath.yaml (--config, or ./starpath.yaml).
 	ConfigPath string
+	// ConfigExplicit says ConfigPath was given (--config): then it must exist, so a mistyped
+	// path never falls through to the current profile.
+	ConfigExplicit bool
 	// UserConfig is the user configuration file (UserConfigPath).
 	UserConfig string
 	Store      CredentialStore
@@ -248,12 +266,26 @@ type ResolveOptions struct {
 //     http://<network.bindAddress>:<gateway.port> with secrets/operator_token;
 //  3. otherwise, the current profile (`starpath profile use`);
 //  4. otherwise CONFIG_NOT_FOUND.
+//
+// An explicit --config that doesn't exist, or a starpath.yaml that can't be checked, is an
+// error rather than a reason to use the current profile.
 func Resolve(o ResolveOptions) (Target, error) {
 	if o.Profile != "" {
 		return named(o, o.Profile)
 	}
-	if _, err := os.Stat(o.ConfigPath); err == nil {
+	_, err := os.Stat(o.ConfigPath)
+	switch {
+	case err == nil:
 		return Local(o.ConfigPath, o.Getenv)
+	case !errors.Is(err, fs.ErrNotExist):
+		return Target{}, errs.Wrap(gen.ErrConfigInvalid, err,
+			errs.WithMessage("%s can't be read.", o.ConfigPath),
+			errs.WithDetail("path", o.ConfigPath))
+	case o.ConfigExplicit:
+		return Target{}, errs.New(gen.ErrConfigNotFound,
+			errs.WithMessage("%s does not exist.", o.ConfigPath),
+			errs.WithHint("Check the --config path, or leave it out to use --profile or the current profile."),
+			errs.WithDetail("path", o.ConfigPath))
 	}
 	p, err := LoadProfiles(o.UserConfig)
 	if err != nil {
@@ -309,6 +341,12 @@ func Local(configPath string, getenv func(string) string) (Target, error) {
 	}
 	tokenPath := filepath.Join(filepath.Dir(loaded.Path), filepath.FromSlash(OperatorTokenFile))
 	token, err := secret.ReadFile(tokenPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Target{}, errs.Wrap(gen.ErrConfigInvalid, err,
+			errs.WithMessage("%s can't be read, or is empty.", OperatorTokenFile),
+			errs.WithHint("Check the file's permissions; delete it and run `starpath up` to write a new operator credential."),
+			errs.WithDetail("path", tokenPath))
+	}
 	if err != nil {
 		return Target{}, errs.New(gen.ErrConfigNotFound,
 			errs.WithMessage("The deployment has no %s.", OperatorTokenFile),

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bankole2000/starpath/packages/contracts"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
@@ -201,5 +202,49 @@ func TestCheckVersion(t *testing.T) {
 		if got := CheckVersion(cli, m) != ""; got != warn {
 			t.Errorf("CheckVersion(%q): warns %v, want %v", cli, got, warn)
 		}
+	}
+}
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	var listed bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/elsewhere" {
+			listed = true
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		http.Redirect(w, r, "/elsewhere", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	err := (&Client{BaseURL: srv.URL, Credential: "sp_x"}).Do(context.Background(), http.MethodPost, "/v1/applications", map[string]string{"name": "a"}, &map[string]any{})
+	if !errs.Is(err, gen.ErrDependencyUnavailable) {
+		t.Fatalf("got %v, want DEPENDENCY_UNAVAILABLE", err)
+	}
+	if listed {
+		t.Error("the client followed the redirect")
+	}
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Details["location"] != "/elsewhere" {
+		t.Errorf("details %v", e)
+	}
+}
+
+func TestTheDefaultTimeoutAppliesOnlyWithoutADeadline(t *testing.T) {
+	c := &Client{}
+	if got := c.httpClient(context.Background()).Timeout; got != DefaultRequestTimeout {
+		t.Errorf("without a deadline: timeout %v, want %v", got, DefaultRequestTimeout)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	if got := c.httpClient(ctx).Timeout; got != 0 {
+		t.Errorf("with --timeout's deadline: timeout %v, want none (the deadline rules)", got)
+	}
+}
+
+func TestAnUnreachableGatewayKeepsTheCause(t *testing.T) {
+	_, err := (&Client{BaseURL: "http://starpath.invalid"}).Whoami(context.Background())
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Cause == nil || e.Details["cause"] == nil {
+		t.Errorf("got %#v, want the underlying error kept", err)
 	}
 }

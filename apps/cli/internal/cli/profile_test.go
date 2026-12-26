@@ -278,3 +278,86 @@ func TestUpWritesAMissingOperatorToken(t *testing.T) {
 		t.Error("the second up replaced the token")
 	}
 }
+
+// A credential typed on a terminal is never read with echo: --json and redirected stdout
+// still use the hidden prompt, and --non-interactive refuses without reading.
+func TestATerminalCredentialIsNeverEchoed(t *testing.T) {
+	gw, _ := fakeGateway(t)
+	for name, tc := range map[string]struct {
+		args      []string
+		stdoutTTY bool
+		wantCode  int
+		wantAsked bool
+	}{
+		"--json":            {[]string{"--json"}, true, 0, true},
+		"redirected stdout": {nil, false, 0, true},
+		"--non-interactive": {[]string{"--non-interactive"}, true, 2, false},
+	} {
+		p := newProfileEnv(t)
+		asked := false
+		var out, errOut bytes.Buffer
+		env := Env{
+			Args:     append([]string{"profile", "add", "tty", "--url", gw.URL}, tc.args...),
+			Stdin:    strings.NewReader(testCred + "\n"),
+			Stdout:   &out,
+			Stderr:   &errOut,
+			StdinTTY: true, StdoutTTY: tc.stdoutTTY,
+			Build:       testBuild,
+			Credentials: p.store,
+			Getenv:      func(k string) string { return map[string]string{remote.UserConfigVar: p.userConfig}[k] },
+			ReadSecret:  func(string) (string, error) { asked = true; return testCred, nil },
+		}
+		code := run(context.Background(), env, nil)
+		if code != tc.wantCode || asked != tc.wantAsked {
+			t.Errorf("%s: exit %d, prompted %v; want exit %d, prompted %v\n%s", name, code, asked, tc.wantCode, tc.wantAsked, errOut.String())
+		}
+		if tc.wantCode != 0 && len(p.store) != 0 {
+			t.Errorf("%s: stored %v", name, p.store)
+		}
+	}
+}
+
+// hookStore runs onSet before each Set.
+type hookStore struct {
+	memStore
+	onSet func()
+}
+
+func (h hookStore) Set(p, c string) error { h.onSet(); return h.memStore.Set(p, c) }
+
+func TestAFailedForceKeepsTheOldCredential(t *testing.T) {
+	p := newProfileEnv(t)
+	if r := p.run(t, testCred, "profile", "add", "kept", "--url", "http://127.0.0.1:9", "--no-check"); r.code != 0 {
+		t.Fatalf("add: exit %d %s", r.code, r.stderr)
+	}
+	// Saving fails: a non-empty folder now stands where the file was.
+	h := hookStore{memStore: p.store, onSet: func() {
+		_ = os.Remove(p.userConfig)
+		_ = os.MkdirAll(filepath.Join(p.userConfig, "x"), 0o700)
+	}}
+	newCred := strings.Replace(testCred, "k3x9q2ab", "newnew00", 1)
+	var out, errOut bytes.Buffer
+	env := Env{
+		Args:  []string{"profile", "add", "kept", "--url", "http://127.0.0.1:10", "--no-check", "--force"},
+		Stdin: strings.NewReader(newCred), Stdout: &out, Stderr: &errOut, Build: testBuild,
+		Credentials: h,
+		Getenv:      func(k string) string { return map[string]string{remote.UserConfigVar: p.userConfig}[k] },
+	}
+	if code := run(context.Background(), env, nil); code == 0 {
+		t.Fatal("the save didn't fail")
+	}
+	if p.store["kept"] != testCred {
+		t.Errorf("after the failed save the store has %q, want the old credential", p.store["kept"])
+	}
+}
+
+func TestPlainHTTPToAnotherHostWarns(t *testing.T) {
+	p := newProfileEnv(t)
+	r := p.run(t, testCred, "profile", "add", "clear", "--url", "http://starpath.example.com", "--no-check")
+	if r.code != 0 || !strings.Contains(r.stderr, "unencrypted") {
+		t.Errorf("exit %d, stderr %q: want a warning", r.code, r.stderr)
+	}
+	if r := p.run(t, testCred, "profile", "add", "loop", "--url", "http://127.0.0.1:9", "--no-check"); strings.Contains(r.stderr, "unencrypted") {
+		t.Errorf("loopback warned: %q", r.stderr)
+	}
+}

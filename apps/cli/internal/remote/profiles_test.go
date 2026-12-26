@@ -200,3 +200,37 @@ func toAny(t *testing.T, v any) any {
 	}
 	return out
 }
+
+func TestAMissingExplicitConfigIsAnError(t *testing.T) {
+	userConfig := filepath.Join(t.TempDir(), "config.yaml")
+	if err := (Profiles{Current: "staging", Profiles: map[string]ProfileEntry{"staging": {URL: "https://staging.example.com"}}}).Save(userConfig); err != nil {
+		t.Fatal(err)
+	}
+	o := ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "starpth.yaml"), ConfigExplicit: true,
+		UserConfig: userConfig, Store: fakeStore{"staging": stagingCred}, Getenv: noEnv}
+	if _, err := Resolve(o); !errs.Is(err, gen.ErrConfigNotFound) {
+		t.Errorf("a mistyped --config: %v, want CONFIG_NOT_FOUND rather than the current profile", err)
+	}
+}
+
+func TestAnEmptyOperatorTokenIsNotReportedAsMissing(t *testing.T) {
+	cfg := deployment(t)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(cfg), "secrets", "operator_token"), []byte("\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Local(cfg, noEnv); !errs.Is(err, gen.ErrConfigInvalid) {
+		t.Errorf("an empty token: %v, want CONFIG_INVALID", err)
+	}
+}
+
+func TestCleartext(t *testing.T) {
+	for u, want := range map[string]bool{
+		"http://starpath.example.com": true, "http://10.0.0.5:19480": true,
+		"https://starpath.example.com": false, "http://127.0.0.1:19480": false,
+		"http://localhost:19480": false, "http://[::1]:19480": false,
+	} {
+		if got := Cleartext(u); got != want {
+			t.Errorf("Cleartext(%s) = %v, want %v", u, got, want)
+		}
+	}
+}
