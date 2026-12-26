@@ -354,7 +354,7 @@
       "path": "starpath up",
       "usage": "starpath up [flags]",
       "short": "Start the deployment, apply migrations and wait until every service is healthy",
-      "long": "Start PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\nand wait until every health check passes. Prints the deployment's status.\nWith --wait (the default) it stops at the first service that doesn't become healthy and shows\nits last log lines. --timeout bounds the wait (default STARPATH_UP_TIMEOUT or 10m0s).",
+      "long": "Bring the deployment's .env up to date with starpath.yaml (its other settings are kept),\nstart PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\nand wait until every health check passes. Prints the deployment's status.\nWith --wait (the default) it stops at the first service that doesn't become healthy and shows\nits last log lines. --timeout bounds the wait (default STARPATH_UP_TIMEOUT or 10m0s).",
       "flags": [
         {
           "name": "wait",

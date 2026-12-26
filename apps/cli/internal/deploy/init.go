@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -86,7 +85,19 @@ func Init(o InitOptions) (gen.InitResult, error) {
 	}
 	dataDir := ResolveDataDir(dir, loaded.Config.Deployment.DataDir)
 
-	files, err := plan(o, configYAML, dataDir, string(loaded.Config.Logging.Level))
+	// With --force the existing env file keeps its settings; the variables from starpath.yaml
+	// and STARPATH_VERSION are written anew.
+	existingEnv, err := os.ReadFile(filepath.Join(dir, EnvFile)) //nolint:gosec // the deployment folder's own file
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return gen.InitResult{}, errs.Wrap(gen.ErrInternal, err, errs.WithMessage("Could not read %s.", EnvFile))
+	}
+	vars := ConfigVars(dir, loaded.Config)
+	if err := checkEnvValues(vars); err != nil {
+		return gen.InitResult{}, err
+	}
+	env := MergeEnv(existingEnv, append(vars, EnvVar{"STARPATH_VERSION", orDev(o.Version)}), nil)
+
+	files, err := plan(configYAML, env)
 	if err != nil {
 		return gen.InitResult{}, err
 	}
@@ -137,7 +148,7 @@ func Init(o InitOptions) (gen.InitResult, error) {
 }
 
 // plan lists every file init writes, in order.
-func plan(o InitOptions, configYAML []byte, dataDir, logLevel string) ([]plannedFile, error) {
+func plan(configYAML, env []byte) ([]plannedFile, error) {
 	files := []plannedFile{{rel: ConfigFile, data: configYAML, mode: 0o644}}
 	b := bundle.Files()
 	err := fs.WalkDir(b, ".", func(path string, d fs.DirEntry, err error) error {
@@ -154,7 +165,7 @@ func plan(o InitOptions, configYAML []byte, dataDir, logLevel string) ([]planned
 	if err != nil {
 		return nil, errs.Wrap(gen.ErrInternal, err)
 	}
-	files = append(files, plannedFile{rel: EnvFile, data: EnvFor(o.Name, o.Version, dataDir, logLevel), mode: 0o644})
+	files = append(files, plannedFile{rel: EnvFile, data: env, mode: 0o644})
 	for _, name := range Secrets {
 		pw, err := secretValue(name)
 		if err != nil {
@@ -178,18 +189,6 @@ func configFor(name string) ([]byte, error) {
 	}
 	header := "# Written by `starpath init`. Edit it, then run `starpath config validate`.\n"
 	return []byte(header + string(bytes.Replace(example, []byte(line), []byte("\n  name: "+name+"\n"), 1))), nil
-}
-
-// EnvFor is the .env beside compose.yaml (infra/compose/.env.example documents each
-// variable). Nothing in it is secret.
-func EnvFor(name, version, dataDir, logLevel string) []byte {
-	if version == "" {
-		version = "dev"
-	}
-	// Single quotes: Compose takes the value literally (Windows paths keep their backslashes).
-	return fmt.Appendf(nil, "# Written by starpath from starpath.yaml; changes here are overwritten.\n"+
-		"COMPOSE_PROJECT_NAME=%s\nSTARPATH_VERSION=%s\nSTARPATH_DATA_DIR='%s'\nSTARPATH_LOG_LEVEL=%s\n",
-		name, version, dataDir, logLevel)
 }
 
 // ResolveDataDir makes deployment.dataDir absolute, relative to the deployment folder.

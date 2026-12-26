@@ -44,7 +44,7 @@ func TestInitWritesADeployment(t *testing.T) {
 	}
 	validResult(t, res)
 
-	want := []string{"starpath.yaml", ".env", "compose.yaml", "images/postgis/Dockerfile", "images/postgis/initdb-postgis.sql", "secrets/operator_token", "secrets/postgres_password", "secrets/redis_password"}
+	want := []string{"starpath.yaml", ".env", ".env.example", "compose.yaml", "images/postgis/Dockerfile", "images/postgis/initdb-postgis.sql", "secrets/operator_token", "secrets/postgres_password", "secrets/redis_password"}
 	var got []string
 	for _, f := range res.Files {
 		got = append(got, f.Path)
