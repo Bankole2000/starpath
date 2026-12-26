@@ -1,0 +1,8 @@
+# Build context of apps/mcp/Dockerfile (from the repository root): only what it copies.
+*
+!packages/contracts
+!packages/core
+!apps/mcp
+**/*_test.go
+**/testdata
+apps/mcp/.env*
