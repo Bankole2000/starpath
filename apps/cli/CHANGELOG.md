@@ -4,6 +4,12 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 
 ## [Unreleased]
 ### Added
+- Approvals and MCP commands (TASK-025), through the same gateway:
+  - `starpath approvals list [--status pending|approved|declined|expired|failed]`, `approvals approve <id>` and `approvals decline <id>` (`--reason`). Deciding shows the request and its preview and asks for confirmation (`--yes` in scripts); `--dry-run` shows it and decides nothing. An approved request runs once; deciding it again is `APPROVAL_ALREADY_DECIDED`. Only operators decide.
+  - `starpath mcp serve`: a stdio MCP server for local clients (coding agents) that relays to the gateway's `/mcp` with the profile's credential, offering the tools, resources and prompts the credential's scopes allow.
+  - `mcp config` prints client configuration for stdio and Streamable HTTP (never a credential); `mcp tools list`, `mcp tools describe <tool>` and `mcp test` (connects and calls `get_health`) use `/mcp` with the profile's credential. `--json` prints `mcp-tool-list.v1.json`, `mcp-tool.v1.json`, `mcp-client-config.v1.json` and `mcp-test-result.v1.json`.
+  - Every gateway command warns on stderr when the gateway's `/v1/meta` says this CLI is older than it supports.
+  - A negative `--limit` is now a usage error (exit 2).
 - Remote identity commands (TASK-024), through the gateway of `--profile`, the deployment folder or the current profile:
   - `starpath apps create <name> [--capability …] [--rps N] [--burst N]`, `apps list` and `apps permissions <app> [--set-capabilities …] [--rps N] [--burst N] [--status active|suspended|retired]` (shows them without flags). Changing `--rps` or `--burst` keeps the other value; 0 sets it back to the deployment default.
   - `apps keys create <app> [--scope …] [--expires-at T]`: the secret is printed once, with a warning to store it (by default the credential gets the application's capabilities). `apps keys list <app>` never shows secrets.

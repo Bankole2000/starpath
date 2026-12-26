@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/mcp-tool-list.v1.json",
+  "title": "MCPToolList",
+  "description": "Output of `starpath mcp tools list --json`: the tools the MCP server lists to the profile's credential, which are only those its scopes allow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tools"],
+  "properties": {
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "mcp-tool.v1.json" }
+    }
+  }
+}

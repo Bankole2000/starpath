@@ -1,0 +1,5 @@
+{
+  "profile": "local",
+  "stdio": { "command": "starpath", "args": ["mcp", "serve", "--config", "/srv/starpath/starpath.yaml"] },
+  "streamableHttp": { "url": "http://127.0.0.1:19480/mcp", "headers": { "Authorization": "Bearer <agent credential>" } }
+}

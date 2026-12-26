@@ -167,6 +167,8 @@ func newRoot(app *App) *cobra.Command {
 		newProfileCmd(app),
 		newAppsCmd(app),
 		newAgentsCmd(app),
+		newApprovalsCmd(app),
+		newMCPCmd(app),
 		newVersionCmd(app),
 		newCompletionCmd(app),
 		newDocsCmd(app),

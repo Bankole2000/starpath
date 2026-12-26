@@ -1,0 +1,4 @@
+[
+  { "description": "tools missing", "expectPaths": [""], "document": {} },
+  { "description": "a tool without an input schema", "expectPaths": ["/tools/0"], "document": { "tools": [ { "name": "whoami" } ] } }
+]

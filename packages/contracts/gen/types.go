@@ -723,6 +723,114 @@ type Logs struct {
 
 type LogsLinesElem map[string]interface{}
 
+// Output of `starpath mcp config --json`: how an MCP client connects to the
+// deployment, over local stdio (`starpath mcp serve`, which uses the profile's
+// stored credential) or remote Streamable HTTP (the gateway's `/mcp` with an agent
+// credential as a bearer token, ADR-011). Never contains a credential: the HTTP
+// header holds a placeholder.
+type MCPClientConfig struct {
+	// The profile the configuration is for, or `local` for the deployment folder.
+	Profile string `json:"profile" yaml:"profile"`
+
+	// Stdio corresponds to the JSON schema field "stdio".
+	Stdio MCPClientConfigStdio `json:"stdio" yaml:"stdio"`
+
+	// StreamableHttp corresponds to the JSON schema field "streamableHttp".
+	StreamableHttp MCPClientConfigStreamableHttp `json:"streamableHttp" yaml:"streamableHttp"`
+}
+
+type MCPClientConfigStdio struct {
+	// Args corresponds to the JSON schema field "args".
+	Args []string `json:"args" yaml:"args"`
+
+	// Command corresponds to the JSON schema field "command".
+	Command string `json:"command" yaml:"command"`
+}
+
+type MCPClientConfigStreamableHttp struct {
+	// Headers corresponds to the JSON schema field "headers".
+	Headers MCPClientConfigStreamableHttpHeaders `json:"headers" yaml:"headers"`
+
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url" yaml:"url"`
+}
+
+type MCPClientConfigStreamableHttpHeaders struct {
+	// Always the placeholder `Bearer <agent credential>`.
+	Authorization string `json:"Authorization" yaml:"Authorization"`
+}
+
+// Output of `starpath mcp test --json`: the CLI connected to the gateway's `/mcp`
+// with the profile's credential, listed the tools and called `get_health`.
+type MCPTestResult struct {
+	// The structured result of `get_health`.
+	Health Status `json:"health" yaml:"health"`
+
+	// Profile corresponds to the JSON schema field "profile".
+	Profile string `json:"profile" yaml:"profile"`
+
+	// The MCP protocol revision the session uses.
+	ProtocolVersion string `json:"protocolVersion" yaml:"protocolVersion"`
+
+	// Server corresponds to the JSON schema field "server".
+	Server MCPTestResultServer `json:"server" yaml:"server"`
+
+	// Names of the tools listed to the credential.
+	Tools []string `json:"tools" yaml:"tools"`
+
+	// The MCP endpoint.
+	URL string `json:"url" yaml:"url"`
+}
+
+type MCPTestResultServer struct {
+	// Name corresponds to the JSON schema field "name".
+	Name string `json:"name" yaml:"name"`
+
+	// Version corresponds to the JSON schema field "version".
+	Version string `json:"version" yaml:"version"`
+}
+
+// Output of `starpath mcp tools describe <tool> --json`, and each item of `mcp
+// tools list`: one MCP tool as the server lists it to the profile's credential
+// (mcp/tools.v1.json), with its schemas inlined.
+type MCPToolInfo struct {
+	// The MCP tool hints (readOnlyHint, destructiveHint, idempotentHint,
+	// openWorldHint).
+	Annotations MCPToolInfoAnnotations `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+
+	// Description corresponds to the JSON schema field "description".
+	Description *string `json:"description,omitempty,omitzero" yaml:"description,omitempty"`
+
+	// JSON Schema of the tool's arguments.
+	InputSchema MCPToolInfoInputSchema `json:"inputSchema" yaml:"inputSchema"`
+
+	// Name corresponds to the JSON schema field "name".
+	Name string `json:"name" yaml:"name"`
+
+	// JSON Schema of the tool's structured result.
+	OutputSchema MCPToolInfoOutputSchema `json:"outputSchema,omitempty,omitzero" yaml:"outputSchema,omitempty"`
+
+	// Title corresponds to the JSON schema field "title".
+	Title *string `json:"title,omitempty,omitzero" yaml:"title,omitempty"`
+}
+
+// The MCP tool hints (readOnlyHint, destructiveHint, idempotentHint,
+// openWorldHint).
+type MCPToolInfoAnnotations map[string]interface{}
+
+// JSON Schema of the tool's arguments.
+type MCPToolInfoInputSchema map[string]interface{}
+
+// JSON Schema of the tool's structured result.
+type MCPToolInfoOutputSchema map[string]interface{}
+
+// Output of `starpath mcp tools list --json`: the tools the MCP server lists to
+// the profile's credential, which are only those its scopes allow.
+type MCPToolList struct {
+	// Tools corresponds to the JSON schema field "tools".
+	Tools []MCPToolInfo `json:"tools" yaml:"tools"`
+}
+
 // `GET /v1/meta` (unauthenticated): the API version and the oldest CLI version the
 // gateway supports. The CLI warns when its own version is older than
 // `minimumCliVersion`.

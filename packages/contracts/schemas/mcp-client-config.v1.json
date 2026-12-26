@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/mcp-client-config.v1.json",
+  "title": "MCPClientConfig",
+  "description": "Output of `starpath mcp config --json`: how an MCP client connects to the deployment, over local stdio (`starpath mcp serve`, which uses the profile's stored credential) or remote Streamable HTTP (the gateway's `/mcp` with an agent credential as a bearer token, ADR-011). Never contains a credential: the HTTP header holds a placeholder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "stdio", "streamableHttp"],
+  "properties": {
+    "profile": { "description": "The profile the configuration is for, or `local` for the deployment folder.", "type": "string", "minLength": 1 },
+    "stdio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "args"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "streamableHttp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "headers"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^https?://" },
+        "headers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Authorization"],
+          "properties": {
+            "Authorization": { "description": "Always the placeholder `Bearer <agent credential>`.", "type": "string", "const": "Bearer <agent credential>" }
+          }
+        }
+      }
+    }
+  }
+}

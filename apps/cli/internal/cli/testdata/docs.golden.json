@@ -64,6 +64,7 @@
       "runnable": true,
       "subcommands": [
         "agents",
+        "approvals",
         "apps",
         "completion",
         "config",
@@ -74,6 +75,7 @@
         "help",
         "init",
         "logs",
+        "mcp",
         "profile",
         "status",
         "up",
@@ -203,6 +205,88 @@
           "type": "stringSlice",
           "default": "[]",
           "usage": "a scope it holds (repeat, or separate with commas)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath approvals",
+      "usage": "starpath approvals",
+      "short": "List approval requests and approve or decline them (operators)",
+      "long": "Sensitive actions requested by applications and agents (e.g. revoking another\nprincipal's credential) wait for an operator's approval. An approved request runs its\noperation exactly once; a declined one never runs. Applications and agents see only their\nown requests.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "approve",
+        "decline",
+        "list"
+      ]
+    },
+    {
+      "path": "starpath approvals approve",
+      "usage": "starpath approvals approve <approval ID> [--reason R] [--yes] [flags]",
+      "short": "Approve a pending request; its operation runs exactly once",
+      "long": "Shows the request and its preview, then asks for confirmation, or needs --yes when it can't\nask (--non-interactive, --json, no terminal). --dry-run shows the request and decides\nnothing. Only operators (approvals:decide) decide; a request already decided answers\nAPPROVAL_ALREADY_DECIDED. --reason is kept with the request and its audit record.",
+      "flags": [
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "why, kept with the request and its audit record (at most 500 characters)"
+        },
+        {
+          "name": "yes",
+          "type": "bool",
+          "default": "false",
+          "usage": "approve without asking"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath approvals decline",
+      "usage": "starpath approvals decline <approval ID> [--reason R] [--yes] [flags]",
+      "short": "Decline a pending request; its operation never runs",
+      "long": "Shows the request and its preview, then asks for confirmation, or needs --yes when it can't\nask (--non-interactive, --json, no terminal). --dry-run shows the request and decides\nnothing. Only operators (approvals:decide) decide; a request already decided answers\nAPPROVAL_ALREADY_DECIDED. --reason is kept with the request and its audit record.",
+      "flags": [
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "why, kept with the request and its audit record (at most 500 characters)"
+        },
+        {
+          "name": "yes",
+          "type": "bool",
+          "default": "false",
+          "usage": "decline without asking"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath approvals list",
+      "usage": "starpath approvals list [--status S] [--limit N] [--cursor C] [flags]",
+      "short": "List approval requests, newest first",
+      "long": "--status is pending, approved, declined, expired or failed (default: all).",
+      "flags": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "default": "",
+          "usage": "continue after the previous page (its nextCursor)"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": "0",
+          "usage": "most results to show (0: the gateway's default)"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "default": "",
+          "usage": "pending, approved, declined, expired or failed"
         }
       ],
       "runnable": true
@@ -570,6 +654,70 @@
           "usage": "only the last N lines (0: all)"
         }
       ],
+      "runnable": true
+    },
+    {
+      "path": "starpath mcp",
+      "usage": "starpath mcp",
+      "short": "Connect MCP clients (coding agents) to Starpath",
+      "long": "Starpath's MCP server offers tools, resources and prompts within the caller's scopes.\nRemote clients connect over Streamable HTTP to the gateway's /mcp with an agent\ncredential; local clients run `starpath mcp serve`, which relays over stdio with the\nprofile's credential.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "config",
+        "serve",
+        "test",
+        "tools"
+      ]
+    },
+    {
+      "path": "starpath mcp config",
+      "usage": "starpath mcp config",
+      "short": "Print MCP client configuration for stdio and Streamable HTTP",
+      "long": "Prints how MCP clients connect: locally over stdio through `starpath mcp serve` (with the\nprofile's stored credential), or remotely over Streamable HTTP at the gateway's /mcp with\nan agent credential as a bearer token. It never prints a credential: put the agent's in\nplace of the placeholder, ideally through the client's secret or environment support.",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath mcp serve",
+      "usage": "starpath mcp serve",
+      "short": "Run a stdio MCP server that relays to the gateway's /mcp with the profile's credential",
+      "long": "For local MCP clients: configure the client to run `starpath mcp serve --profile <name>`\n(`starpath mcp config` prints the configuration). It speaks MCP on stdin and stdout and\ndiagnostics go to stderr. It lists the tools, resources and prompts the gateway lists to\nthe profile's credential when it starts; restart it after changing the credential's\nscopes. Every call is made with that credential, so the gateway's permissions and\napprovals apply.",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath mcp test",
+      "usage": "starpath mcp test",
+      "short": "Connect to the gateway's /mcp with the profile's credential and call get_health",
+      "long": "Checks the MCP path end to end: authenticates, opens a session, lists the tools and calls\nget_health (which needs health:read). It succeeds when the call does, and warns when the\ndeployment reports itself unhealthy (`starpath status` on its host shows why).",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath mcp tools",
+      "usage": "starpath mcp tools",
+      "short": "List and describe the MCP tools the profile's credential may use",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "describe",
+        "list"
+      ]
+    },
+    {
+      "path": "starpath mcp tools describe",
+      "usage": "starpath mcp tools describe <tool>",
+      "short": "Show an MCP tool's description, hints and input and output schemas",
+      "flags": [],
+      "runnable": true
+    },
+    {
+      "path": "starpath mcp tools list",
+      "usage": "starpath mcp tools list",
+      "short": "List the MCP tools the profile's credential may use",
+      "long": "Connects to the gateway's /mcp with the profile's credential: tools its scopes don't allow aren't listed.",
+      "flags": [],
       "runnable": true
     },
     {

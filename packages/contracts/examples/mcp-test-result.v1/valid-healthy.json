@@ -1,0 +1,12 @@
+{
+  "profile": "local",
+  "url": "http://127.0.0.1:19480/mcp",
+  "protocolVersion": "2026-07-28",
+  "server": { "name": "starpath", "version": "0.2.0" },
+  "tools": ["whoami", "get_health"],
+  "health": {
+    "deployment": "starpath",
+    "healthy": true,
+    "services": [ { "name": "gateway", "state": "running", "health": "healthy", "checks": [ { "name": "postgres", "ok": true } ] } ]
+  }
+}
