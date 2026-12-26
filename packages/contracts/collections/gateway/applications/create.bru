@@ -1,0 +1,31 @@
+meta {
+  name: Create an application
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/applications
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "name": "example-app",
+    "capabilities": [
+      "health:read",
+      "agents:read",
+      "agents:write",
+      "credentials:write"
+    ]
+  }
+}
+
+docs {
+  operationId: createApplication
+}

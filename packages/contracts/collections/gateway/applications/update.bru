@@ -1,0 +1,28 @@
+meta {
+  name: Update an application
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/applications/{{applicationId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "rateLimit": {
+      "rps": 10,
+      "burst": 20
+    }
+  }
+}
+
+docs {
+  operationId: updateApplication
+}

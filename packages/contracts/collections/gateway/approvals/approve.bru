@@ -1,0 +1,25 @@
+meta {
+  name: Approve a request
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/approvals/{{approvalId}}/approve
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "reason": "Checked with the requester."
+  }
+}
+
+docs {
+  operationId: approveApproval
+}

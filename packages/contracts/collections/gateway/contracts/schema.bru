@@ -1,0 +1,15 @@
+meta {
+  name: One JSON Schema
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/schemas/{{schemaName}}
+  body: none
+  auth: none
+}
+
+docs {
+  operationId: getSchema
+}

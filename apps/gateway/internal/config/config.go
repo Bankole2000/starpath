@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +30,19 @@ type Settings struct {
 	RedisPassword    string
 	// OperatorToken is the bootstrap operator credential (STARPATH_OPERATOR_TOKEN_FILE).
 	OperatorToken string
-	// MCPURL is the mcp service's endpoint, which /mcp proxies to from TASK-021
-	// (STARPATH_MCP_URL, optional until then).
+	// MCPURL is the mcp service's Streamable HTTP endpoint, which /mcp proxies to
+	// (STARPATH_MCP_URL, e.g. http://mcp:19481/mcp). Without it /mcp answers 503.
 	MCPURL string
+	// DeploymentName is the deployment's name in /v1/health (STARPATH_DEPLOYMENT_NAME,
+	// default starpath; the bundle passes starpath.yaml deployment.name).
+	DeploymentName string
+	// MinCLIVersion is the oldest CLI the gateway supports, in /v1/meta (CLI_MIN_VERSION,
+	// default DefaultMinCLIVersion).
+	MinCLIVersion string
+	// ApprovalExpiryInterval is how often pending approval requests past their expiry are
+	// marked expired (GATEWAY_APPROVAL_EXPIRY_INTERVAL, default 1m). Reads already report
+	// them as expired; this keeps the stored status in step.
+	ApprovalExpiryInterval time.Duration
 	// CORSOrigins are the browser origins allowed to call the API (GATEWAY_CORS_ORIGINS,
 	// comma-separated, default http://127.0.0.1:19483, the console).
 	CORSOrigins []string
@@ -58,7 +69,13 @@ const (
 	DefaultReadHeaderTimeout = 10 * time.Second
 	DefaultShutdownTimeout   = 10 * time.Second
 	DefaultMaxBodyBytes      = 1 << 20
+	DefaultDeploymentName    = "starpath"
+	// DefaultMinCLIVersion is the first CLI with remote mode (M2).
+	DefaultMinCLIVersion          = "0.2.0"
+	DefaultApprovalExpiryInterval = time.Minute
 )
+
+var semver = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
 
 // Load reads the settings through getenv. Problems are CONFIG_INVALID, each one listed in
 // details.problems; secret values never appear in them.
@@ -69,6 +86,9 @@ func Load(getenv func(string) string) (Settings, error) {
 		RedisURL:    getenv("STARPATH_REDIS_URL"),
 		MCPURL:      getenv("STARPATH_MCP_URL"),
 		LogLevel:    orDefault(getenv("STARPATH_LOG_LEVEL"), "info"),
+
+		DeploymentName: orDefault(getenv("STARPATH_DEPLOYMENT_NAME"), DefaultDeploymentName),
+		MinCLIVersion:  orDefault(getenv("CLI_MIN_VERSION"), DefaultMinCLIVersion),
 	}
 	var problems []map[string]string
 	add := func(variable, message string) {
@@ -83,6 +103,14 @@ func Load(getenv func(string) string) (Settings, error) {
 	if s.RedisURL == "" {
 		add("STARPATH_REDIS_URL", "is required")
 	}
+	if s.MCPURL != "" {
+		if u, err := url.Parse(s.MCPURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			add("STARPATH_MCP_URL", "must be an http or https URL such as http://mcp:19481/mcp")
+		}
+	}
+	if !semver.MatchString(s.MinCLIVersion) {
+		add("CLI_MIN_VERSION", "must be a semantic version such as 0.2.0")
+	}
 	origins, err := corsOrigins(orDefault(getenv("GATEWAY_CORS_ORIGINS"), DefaultCORSOrigin))
 	if err != nil {
 		add("GATEWAY_CORS_ORIGINS", err.Error())
@@ -93,6 +121,9 @@ func Load(getenv func(string) string) (Settings, error) {
 	}
 	if s.ShutdownTimeout, err = duration(getenv, "GATEWAY_SHUTDOWN_TIMEOUT", DefaultShutdownTimeout); err != nil {
 		add("GATEWAY_SHUTDOWN_TIMEOUT", err.Error())
+	}
+	if s.ApprovalExpiryInterval, err = duration(getenv, "GATEWAY_APPROVAL_EXPIRY_INTERVAL", DefaultApprovalExpiryInterval); err != nil {
+		add("GATEWAY_APPROVAL_EXPIRY_INTERVAL", err.Error())
 	}
 	s.MaxBodyBytes = DefaultMaxBodyBytes
 	if v := strings.TrimSpace(getenv("GATEWAY_MAX_BODY_BYTES")); v != "" {

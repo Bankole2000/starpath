@@ -1,0 +1,19 @@
+meta {
+  name: Search audit records
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/audit?action=credentials.revoke&limit=50
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+docs {
+  operationId: searchAudit
+}

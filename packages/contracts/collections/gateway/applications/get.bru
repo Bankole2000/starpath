@@ -1,0 +1,19 @@
+meta {
+  name: Get an application
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/applications/{{applicationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+docs {
+  operationId: getApplication
+}

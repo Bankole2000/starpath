@@ -1,0 +1,28 @@
+meta {
+  name: Update an agent
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/agents/{{agentId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "scopes": [
+      "health:read",
+      "audit:read"
+    ]
+  }
+}
+
+docs {
+  operationId: updateAgent
+}

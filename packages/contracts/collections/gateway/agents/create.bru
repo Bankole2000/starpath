@@ -1,0 +1,28 @@
+meta {
+  name: Register an agent
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/agents
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "name": "example-agent",
+    "scopes": [
+      "health:read"
+    ]
+  }
+}
+
+docs {
+  operationId: createAgent
+}

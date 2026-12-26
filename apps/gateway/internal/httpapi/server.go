@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -48,10 +49,20 @@ type Deps struct {
 	Pool *pgxpool.Pool
 	// Settings are the authorization settings (credential expiry, SEARCH_MAX_RESULTS).
 	Settings authz.Settings
-	// Approvals decides which actions are sensitive (approvals.Service.IsSensitive).
+	// Approvals holds sensitive actions for an operator's decision; its handlers are
+	// RegisterApprovalHandlers'.
 	Approvals *approvals.Service
 	// MaxBodyBytes bounds a request body (GATEWAY_MAX_BODY_BYTES); 0 means DefaultMaxBodyBytes.
 	MaxBodyBytes int64
+
+	// Version is the gateway's version (/v1/meta serverVersion).
+	Version string
+	// MinCLIVersion is the oldest supported CLI (CLI_MIN_VERSION).
+	MinCLIVersion string
+	// Health reports the deployment's health for /v1/health; nil answers 503.
+	Health func(ctx context.Context) gen.Status
+	// MCPUpstream is the mcp service's endpoint (STARPATH_MCP_URL); nil makes /mcp answer 503.
+	MCPUpstream *url.URL
 }
 
 // New returns the gateway's handler.
@@ -61,8 +72,15 @@ func New(d Deps) http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /v1/meta", d.meta)
+	mux.HandleFunc("GET /v1/openapi.yaml", openAPI)
+	mux.HandleFunc("GET /v1/schemas/{name}", schema)
 	mux.Handle("GET /v1/whoami", d.authed(whoami))
+	mux.Handle("GET /v1/health", d.authed(d.health, gen.ScopeHealthRead))
 	mux.Handle("GET /metrics", d.authed(d.metrics, gen.ScopeMetricsRead))
+
+	// MCP (Streamable HTTP, every method): authenticated here, then the mcp service's.
+	mux.Handle("/mcp", d.authed(d.mcpProxy()))
 
 	// Identity (TASK-020). Reads require their scope here; privileged actions check theirs
 	// inside authz.Audited, so a refused one is audited too.
@@ -78,6 +96,15 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /v1/credentials", d.authed(d.createCredential))
 	mux.Handle("POST /v1/credentials/{id}/revoke", d.authed(d.revokeCredential))
 	mux.Handle("GET /v1/audit", d.authed(d.searchAudit, gen.ScopeAuditRead))
+
+	// Approvals (TASK-021). Anyone may read their own requests; core/approvals allows only
+	// operators with approvals:decide to decide, and audits every refusal.
+	if d.Approvals != nil {
+		mux.Handle("GET /v1/approvals", d.authed(d.listApprovals))
+		mux.Handle("GET /v1/approvals/{id}", d.authed(d.getApproval))
+		mux.Handle("POST /v1/approvals/{id}/approve", d.authed(d.decideApproval(true)))
+		mux.Handle("POST /v1/approvals/{id}/decline", d.authed(d.decideApproval(false)))
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, errs.New(gen.ErrNotFound, errs.WithMessage("No endpoint has this path and method.")))
 	})

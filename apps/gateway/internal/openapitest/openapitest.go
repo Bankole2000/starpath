@@ -98,7 +98,7 @@ func Validate(method, route string, status int, header http.Header, body []byte)
 		return fmt.Errorf("media type %s is not declared", mediaType)
 	}
 	schema, _ := media["schema"].(map[string]any)
-	if mediaType != "application/json" {
+	if mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json") {
 		if schema["type"] != "string" {
 			return fmt.Errorf("%s bodies are only checked against type string", mediaType)
 		}
