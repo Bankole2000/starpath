@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
+	"github.com/Bankole2000/starpath/packages/core/approvals"
 	"github.com/Bankole2000/starpath/packages/core/authz"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 	"github.com/Bankole2000/starpath/packages/core/secret"
@@ -38,6 +39,10 @@ type Settings struct {
 	// Authz are the authorization settings (CREDENTIAL_DEFAULT_TTL_DAYS, RATE_LIMIT_*,
 	// SEARCH_MAX_RESULTS, CREDENTIAL_VERIFY_CACHE_SIZE).
 	Authz authz.Settings
+	// Approvals are the approval settings (APPROVAL_TTL_HOURS, APPROVAL_REQUIRED_ACTIONS).
+	Approvals approvals.Settings
+	// MaxBodyBytes bounds a request body (GATEWAY_MAX_BODY_BYTES, default 1 MiB).
+	MaxBodyBytes int64
 	// ReadHeaderTimeout bounds how long a client may take to send its request headers
 	// (GATEWAY_READ_HEADER_TIMEOUT, default 10s).
 	ReadHeaderTimeout time.Duration
@@ -52,6 +57,7 @@ const (
 	DefaultCORSOrigin        = "http://127.0.0.1:19483"
 	DefaultReadHeaderTimeout = 10 * time.Second
 	DefaultShutdownTimeout   = 10 * time.Second
+	DefaultMaxBodyBytes      = 1 << 20
 )
 
 // Load reads the settings through getenv. Problems are CONFIG_INVALID, each one listed in
@@ -88,15 +94,19 @@ func Load(getenv func(string) string) (Settings, error) {
 	if s.ShutdownTimeout, err = duration(getenv, "GATEWAY_SHUTDOWN_TIMEOUT", DefaultShutdownTimeout); err != nil {
 		add("GATEWAY_SHUTDOWN_TIMEOUT", err.Error())
 	}
-	s.Authz, err = authz.LoadSettings(getenv)
-	var e *errs.Error
-	if errors.As(err, &e) {
-		if list, ok := e.Details["problems"].([]map[string]string); ok {
-			for _, p := range list {
-				add(p["path"], p["message"])
-			}
+	s.MaxBodyBytes = DefaultMaxBodyBytes
+	if v := strings.TrimSpace(getenv("GATEWAY_MAX_BODY_BYTES")); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1024 {
+			add("GATEWAY_MAX_BODY_BYTES", "must be a whole number of at least 1024")
+		} else {
+			s.MaxBodyBytes = n
 		}
 	}
+	s.Authz, err = authz.LoadSettings(getenv)
+	addProblems(err, add)
+	s.Approvals, err = approvals.LoadSettings(getenv)
+	addProblems(err, add)
 	for _, f := range []struct {
 		variable string
 		into     *string
@@ -128,6 +138,18 @@ func Load(getenv func(string) string) (Settings, error) {
 			errs.WithDetail("problems", problems))
 	}
 	return s, nil
+}
+
+// addProblems adds the problems a core LoadSettings reported.
+func addProblems(err error, add func(variable, message string)) {
+	var e *errs.Error
+	if errors.As(err, &e) {
+		if list, ok := e.Details["problems"].([]map[string]string); ok {
+			for _, p := range list {
+				add(p["path"], p["message"])
+			}
+		}
+	}
 }
 
 // Secrets are the secret values of s, for the log redactor.

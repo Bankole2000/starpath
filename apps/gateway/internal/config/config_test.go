@@ -48,6 +48,9 @@ func TestLoadDefaults(t *testing.T) {
 	if s.Authz.DefaultLimit.RPS != 50 || s.Authz.CredentialTTL != 90*24*time.Hour {
 		t.Errorf("authz defaults: %+v", s.Authz)
 	}
+	if s.MaxBodyBytes != 1<<20 || s.Approvals.TTL != 24*time.Hour || len(s.Approvals.RequiredActions) != 1 {
+		t.Errorf("body limit %d, approvals %+v", s.MaxBodyBytes, s.Approvals)
+	}
 }
 
 func TestLoadOverridesAndSecretFiles(t *testing.T) {
@@ -78,6 +81,8 @@ func TestLoadListsEveryProblemWithoutSecrets(t *testing.T) {
 		"GATEWAY_CORS_ORIGINS":            "javascript:alert(1)",
 		"GATEWAY_READ_HEADER_TIMEOUT":     "soon",
 		"RATE_LIMIT_DEFAULT_BURST":        "0",
+		"GATEWAY_MAX_BODY_BYTES":          "12",
+		"APPROVAL_TTL_HOURS":              "never",
 		"STARPATH_REDIS_PASSWORD_FILE":    filepath.Join(t.TempDir(), "missing"),
 		"STARPATH_DATABASE_PASSWORD_FILE": "",
 	}))
@@ -95,7 +100,7 @@ func TestLoadListsEveryProblemWithoutSecrets(t *testing.T) {
 	}
 	got := strings.Join(vars, ",")
 	for _, want := range []string{"STARPATH_LISTEN_ADDR", "STARPATH_DATABASE_URL", "STARPATH_REDIS_URL", "GATEWAY_CORS_ORIGINS",
-		"GATEWAY_READ_HEADER_TIMEOUT", "RATE_LIMIT_DEFAULT_BURST", "STARPATH_REDIS_PASSWORD_FILE", "STARPATH_OPERATOR_TOKEN_FILE"} {
+		"GATEWAY_READ_HEADER_TIMEOUT", "RATE_LIMIT_DEFAULT_BURST", "GATEWAY_MAX_BODY_BYTES", "APPROVAL_TTL_HOURS", "STARPATH_REDIS_PASSWORD_FILE", "STARPATH_OPERATOR_TOKEN_FILE"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("problems lack %s: %v", want, problems)
 		}

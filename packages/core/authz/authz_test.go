@@ -312,3 +312,22 @@ func TestKeysOfApplicationDataStartWithTheApplication(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestAgentsCantSetApprovalPolicies(t *testing.T) {
+	policy := &gen.ApprovalPolicy{Require: []gen.Action{"credentials.revoke"}}
+	for _, p := range []Principal{{Type: Operator}, {Type: Application, ApplicationID: "a"}} {
+		if err := CheckApprovalPolicy(p, policy); err != nil {
+			t.Errorf("%s: %v", p.Type, err)
+		}
+	}
+	agent := Principal{Type: Agent, ApplicationID: "a"}
+	if err := CheckApprovalPolicy(agent, policy); !errs.Is(err, gen.ErrAuthForbidden) {
+		t.Errorf("an agent setting a policy: %v", err)
+	}
+	if err := CheckApprovalPolicy(agent, &gen.ApprovalPolicy{}); !errs.Is(err, gen.ErrAuthForbidden) {
+		t.Errorf("an agent clearing a policy: %v", err)
+	}
+	if err := CheckApprovalPolicy(agent, nil); err != nil {
+		t.Errorf("an agent leaving the policy alone: %v", err)
+	}
+}
