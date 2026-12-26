@@ -137,7 +137,8 @@ var plainValue = regexp.MustCompile(`^[A-Za-z0-9_.:/@,+-]*$`)
 // Compose takes literally (Windows paths keep their backslashes); checkEnvValues refuses
 // values with a single quote or a line break.
 func envLine(name, value string) string {
-	if plainValue.MatchString(value) {
+	// The data folder is a path, quoted on every OS as init has always written it.
+	if plainValue.MatchString(value) && name != "STARPATH_DATA_DIR" {
 		return name + "=" + value + "\n"
 	}
 	return name + "='" + value + "'\n"

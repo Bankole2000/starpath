@@ -148,4 +148,11 @@ func TestEnvValuesThatCantBeWrittenAreRefused(t *testing.T) {
 	if got := envLine("STARPATH_DATA_DIR", `C:\deploy\data`); got != `STARPATH_DATA_DIR='C:\deploy\data'`+"\n" {
 		t.Errorf("a Windows path: %q", got)
 	}
+	// A Linux or macOS path needs no quotes, but the data folder is always quoted.
+	if got := envLine("STARPATH_DATA_DIR", "/srv/starpath/data"); got != "STARPATH_DATA_DIR='/srv/starpath/data'\n" {
+		t.Errorf("a Unix path: %q", got)
+	}
+	if got := envLine("STARPATH_GATEWAY_PORT", "19480"); got != "STARPATH_GATEWAY_PORT=19480\n" {
+		t.Errorf("a plain value: %q", got)
+	}
 }
