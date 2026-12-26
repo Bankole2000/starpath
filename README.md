@@ -160,11 +160,13 @@ Created in M2.
 
 ### mcp
 Created in M2.
-- Run locally: `go run ./apps/mcp/cmd/mcp --transport stdio`
-- Test: `cd apps/mcp && go test ./...`
+- Run locally: `go run ./apps/mcp/cmd/mcp` (Streamable HTTP on `STARPATH_LISTEN_ADDR`, default :19481; it needs a gateway at `STARPATH_GATEWAY_URL`, see `apps/mcp/.env.example`). Local stdio clients use `starpath mcp serve` (cli, TASK-025).
+- Health: `go run ./apps/mcp/cmd/mcp healthcheck` (asks a running server's `/healthz`; exit 4 when it doesn't answer)
+- Test: `cd apps/mcp && go test ./...` (an MCP SDK client against a fake gateway; no database or LLM)
 - Lint: `cd apps/mcp && golangci-lint run`
 - Typecheck: N/A (compiled by Build)
-- Build: `cd apps/mcp && go build ./... && docker build -t starpath-mcp:dev .`
+- Build: `cd apps/mcp && go build ./...`; image, from the repository root: `docker build -f apps/mcp/Dockerfile -t starpath-mcp:dev .`
+- Migrations: N/A (no database)
 
 ### tracking
 Created in M6.
