@@ -4,6 +4,12 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 
 ## [Unreleased]
 ### Added
+- Remote identity commands (TASK-024), through the gateway of `--profile`, the deployment folder or the current profile:
+  - `starpath apps create <name> [--capability …] [--rps N] [--burst N]`, `apps list` and `apps permissions <app> [--set-capabilities …] [--rps N] [--burst N] [--status active|suspended|retired]` (shows them without flags).
+  - `apps keys create <app> [--scope …] [--expires-at T]`: the secret is printed once, with a warning to store it (by default the credential gets the application's capabilities). `apps keys list <app>` never shows secrets.
+  - `apps keys revoke <credential ID>` asks for confirmation (`--yes` in scripts). When the gateway holds the revocation for an operator's approval, nothing is revoked yet: it prints the pending request and exits 5.
+  - `starpath agents register <name> [--app <app>] [--scope …] [--require <action>…]`, `agents list`, `agents permissions <agent> [--set-scopes …] [--require …]` and `agents audit [--actor] [--action] [--since] [--until]` (`--since` and `--until` take an RFC 3339 time or a duration such as 24h).
+  - Applications and agents are named by ID or by name. Human tables by default; `--json` prints the contract document (`application.v1.json`, `issued-credential.v1.json`, `agent-list.v1.json`, `audit-record-list.v1.json` and so on).
 - The `starpath` command with `version`, `completion` (bash, zsh, fish, PowerShell) and `docs` (`docs --json`: every command, flag, exit code and error code, for tools and agents).
 - Global flags: `--json`, `--non-interactive`, `--dry-run`, `--timeout`, `--verbose`, `--quiet`, `--profile` (remote profiles arrive in M2) and `--config`.
 - With `--json`, stdout holds exactly one JSON document: the result or the error body. Diagnostics go to stderr, with colour only on a terminal and never with `NO_COLOR`. Exit codes follow the published list (`starpath docs`).

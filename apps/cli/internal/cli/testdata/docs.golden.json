@@ -63,6 +63,8 @@
       "flags": [],
       "runnable": true,
       "subcommands": [
+        "agents",
+        "apps",
         "completion",
         "config",
         "data",
@@ -77,6 +79,295 @@
         "up",
         "version"
       ]
+    },
+    {
+      "path": "starpath agents",
+      "usage": "starpath agents",
+      "short": "Register agents, manage their permissions and read the audit trail",
+      "long": "An agent acts for an application (or for the operator), with scopes within its owner's\ncapabilities and an approval policy: the actions it may only request. Issue an agent's\ncredential with the REST API or the console.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "audit",
+        "list",
+        "permissions",
+        "register"
+      ]
+    },
+    {
+      "path": "starpath agents audit",
+      "usage": "starpath agents audit [--actor <id>] [--action <action>] [--since <time>] [--until <time>] [flags]",
+      "short": "Search the audit trail, newest first",
+      "long": "--actor is a principal ID, --action an action such as credentials.revoke, and --since and\n--until RFC 3339 times or durations before now (e.g. 24h). Applications and their agents\nsee only their own application's records.",
+      "flags": [
+        {
+          "name": "action",
+          "type": "string",
+          "default": "",
+          "usage": "action name, e.g. credentials.revoke"
+        },
+        {
+          "name": "actor",
+          "type": "string",
+          "default": "",
+          "usage": "principal ID of the actor"
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "default": "",
+          "usage": "continue after the previous page (its nextCursor)"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": "0",
+          "usage": "most results to show (0: the gateway's default)"
+        },
+        {
+          "name": "since",
+          "type": "string",
+          "default": "",
+          "usage": "from this time (RFC 3339) or this long ago (e.g. 24h)"
+        },
+        {
+          "name": "until",
+          "type": "string",
+          "default": "",
+          "usage": "up to this time (RFC 3339) or this long ago"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath agents list",
+      "usage": "starpath agents list [--limit N] [--cursor C] [flags]",
+      "short": "List the agents you may see",
+      "flags": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "default": "",
+          "usage": "continue after the previous page (its nextCursor)"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": "0",
+          "usage": "most results to show (0: the gateway's default)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath agents permissions",
+      "usage": "starpath agents permissions <agent> [--set-scopes <scopes>] [--require <actions>] [flags]",
+      "short": "Show an agent's scopes and approval policy, or change them",
+      "long": "Without flags it shows them. --set-scopes replaces its scopes (within its owner's\ncapabilities); --require replaces the actions it may only request (an empty value clears\nthem; agents can't change policies). Changes apply from its next request. <agent> is an ID\nor an unambiguous name.",
+      "flags": [
+        {
+          "name": "require",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "the actions it may only request, separated with commas"
+        },
+        {
+          "name": "set-scopes",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "the agent's new scopes, separated with commas"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath agents register",
+      "usage": "starpath agents register <name> [--app <application>] [--scope <scope>]... [--require <action>]... [flags]",
+      "short": "Register an agent for an application",
+      "long": "--app is its owner application (ID or name); an application's own credential registers\nagents for itself, and an operator without --app registers an operator agent. --require\nlists actions the agent may only request, never run (e.g. credentials.revoke).",
+      "flags": [
+        {
+          "name": "app",
+          "type": "string",
+          "default": "",
+          "usage": "the owner application, ID or name"
+        },
+        {
+          "name": "require",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "an action it may only request (repeat, or separate with commas)"
+        },
+        {
+          "name": "scope",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "a scope it holds (repeat, or separate with commas)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps",
+      "usage": "starpath apps",
+      "short": "Manage the applications that use Starpath, their permissions and their credentials",
+      "long": "Applications are Starpath's clients. Each has capabilities (the scopes its credentials and\nagents may hold), a rate limit and a status. Creating and changing them is for operators.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "create",
+        "keys",
+        "list",
+        "permissions"
+      ]
+    },
+    {
+      "path": "starpath apps create",
+      "usage": "starpath apps create <name> [--capability <scope>]... [--rps N] [--burst N] [flags]",
+      "short": "Create an application (operators)",
+      "flags": [
+        {
+          "name": "burst",
+          "type": "int",
+          "default": "0",
+          "usage": "requests a credential may send at once (0: the deployment default)"
+        },
+        {
+          "name": "capability",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "a scope its credentials and agents may hold (repeat, or separate with commas)"
+        },
+        {
+          "name": "rps",
+          "type": "int",
+          "default": "0",
+          "usage": "requests per second for each of its credentials (0: the deployment default)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps keys",
+      "usage": "starpath apps keys",
+      "short": "Issue, list and revoke an application's credentials",
+      "long": "A credential (sp_app_…) is how an application calls Starpath. Its secret is shown once, when\nit is created, and only its hash is stored.",
+      "flags": [],
+      "runnable": false,
+      "subcommands": [
+        "create",
+        "list",
+        "revoke"
+      ]
+    },
+    {
+      "path": "starpath apps keys create",
+      "usage": "starpath apps keys create <application> [--scope <scope>]... [--expires-at <time>] [flags]",
+      "short": "Issue a credential for an application; its secret is printed once",
+      "long": "Without --scope the credential gets all the application's capabilities. --expires-at is an\nRFC 3339 time (default: CREDENTIAL_DEFAULT_TTL_DAYS from now, set by the deployment).",
+      "flags": [
+        {
+          "name": "expires-at",
+          "type": "string",
+          "default": "",
+          "usage": "when it expires, RFC 3339"
+        },
+        {
+          "name": "scope",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "a scope it holds, within the application's capabilities (repeat, or separate with commas)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps keys list",
+      "usage": "starpath apps keys list <application> [--limit N] [--cursor C] [flags]",
+      "short": "List an application's credentials (never their secrets)",
+      "flags": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "default": "",
+          "usage": "continue after the previous page (its nextCursor)"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": "0",
+          "usage": "most results to show (0: the gateway's default)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps keys revoke",
+      "usage": "starpath apps keys revoke <credential ID> [--yes] [flags]",
+      "short": "Revoke a credential; requests with it fail from the next one",
+      "long": "Asks for confirmation, or needs --yes when it can't ask (--non-interactive, --json, no\nterminal). When the revocation needs an operator's approval, nothing is revoked yet: it\nprints the pending approval request and exits 5. --yes never satisfies an approval.",
+      "flags": [
+        {
+          "name": "yes",
+          "type": "bool",
+          "default": "false",
+          "usage": "revoke without asking"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps list",
+      "usage": "starpath apps list [--limit N] [--cursor C] [flags]",
+      "short": "List the applications you may see",
+      "flags": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "default": "",
+          "usage": "continue after the previous page (its nextCursor)"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "default": "0",
+          "usage": "most results to show (0: the gateway's default)"
+        }
+      ],
+      "runnable": true
+    },
+    {
+      "path": "starpath apps permissions",
+      "usage": "starpath apps permissions <application> [--set-capabilities <scopes>] [--rps N] [--burst N] [--status S] [flags]",
+      "short": "Show an application's capabilities, rate limit and status, or change them (operators)",
+      "long": "Without flags it shows them. --set-capabilities replaces the capabilities (an empty value\nremoves them all); --rps and --burst set the rate limit; --status is active, suspended or\nretired. Changes apply from each credential's next request. <application> is an ID or a name.",
+      "flags": [
+        {
+          "name": "burst",
+          "type": "int",
+          "default": "0",
+          "usage": "requests a credential may send at once (0: the deployment default)"
+        },
+        {
+          "name": "rps",
+          "type": "int",
+          "default": "0",
+          "usage": "requests per second for each of its credentials (0: the deployment default)"
+        },
+        {
+          "name": "set-capabilities",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "the application's new capabilities, separated with commas"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "default": "",
+          "usage": "active, suspended or retired"
+        }
+      ],
+      "runnable": true
     },
     {
       "path": "starpath completion",
