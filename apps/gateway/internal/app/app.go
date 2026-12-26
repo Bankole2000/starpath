@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -22,6 +23,7 @@ import (
 	"github.com/Bankole2000/starpath/packages/core/approvals"
 	"github.com/Bankole2000/starpath/packages/core/authz"
 	"github.com/Bankole2000/starpath/packages/core/errs"
+	"github.com/Bankole2000/starpath/packages/core/health"
 	"github.com/Bankole2000/starpath/packages/core/log"
 	"github.com/Bankole2000/starpath/packages/core/store"
 )
@@ -84,17 +86,28 @@ func serve(ctx context.Context, env Env) int {
 		return fail(logger, "the bootstrap operator credential can't be set up", err)
 	}
 
+	approvalService := approvals.New(pool, s.Approvals, s.Authz.SearchMaxResults)
+	httpapi.RegisterApprovalHandlers(approvalService)
+	var mcpUpstream *url.URL
+	if s.MCPURL != "" {
+		mcpUpstream, _ = url.Parse(s.MCPURL) // config.Load checked it
+	}
 	handler := httpapi.New(httpapi.Deps{
-		Auth:         authz.NewAuthenticator(pool, s.Authz),
-		Limiter:      &authz.Limiter{Redis: rdb},
-		Log:          logger,
-		Metrics:      httpapi.NewMetrics(),
-		CORSOrigins:  s.CORSOrigins,
-		Pool:         pool,
-		Settings:     s.Authz,
-		Approvals:    approvals.New(pool, s.Approvals, s.Authz.SearchMaxResults),
-		MaxBodyBytes: s.MaxBodyBytes,
+		Auth:          authz.NewAuthenticator(pool, s.Authz),
+		Limiter:       &authz.Limiter{Redis: rdb},
+		Log:           logger,
+		Metrics:       httpapi.NewMetrics(),
+		CORSOrigins:   s.CORSOrigins,
+		Pool:          pool,
+		Settings:      s.Authz,
+		Approvals:     approvalService,
+		MaxBodyBytes:  s.MaxBodyBytes,
+		Version:       env.Version,
+		MinCLIVersion: s.MinCLIVersion,
+		Health:        deploymentHealth(s, env.Version, redactor),
+		MCPUpstream:   mcpUpstream,
 	})
+	go expireApprovals(ctx, logger, approvalService, s.ApprovalExpiryInterval)
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: s.ReadHeaderTimeout,
@@ -126,6 +139,66 @@ func serve(ctx context.Context, env Env) int {
 		return fail(logger, "the gateway stopped", errs.Wrap(gen.ErrInternal, err))
 	}
 	return 0
+}
+
+// deploymentHealth reports the deployment as the gateway sees it (status.v1.json): the
+// gateway's own checks of PostgreSQL, PostGIS, Redis and, when configured, the mcp service.
+func deploymentHealth(s config.Settings, version string, scrub health.Scrubber) func(context.Context) gen.Status {
+	checks := []health.Check{
+		health.Postgres("postgres", s.DatabaseURL, s.DatabasePassword),
+		health.PostGIS("postgis-extension", s.DatabaseURL, s.DatabasePassword),
+		health.Redis("redis", s.RedisURL, s.RedisPassword),
+	}
+	if s.MCPURL != "" {
+		checks = append(checks, mcpCheck(s.MCPURL))
+	}
+	return func(ctx context.Context) gen.Status {
+		gw := health.Report(ctx, "gateway", version, health.Options{Scrubber: scrub}, checks...)
+		return gen.Status{Deployment: s.DeploymentName, Healthy: health.Healthy(gw), Services: []gen.ServiceStatus{gw}}
+	}
+}
+
+// mcpCheck asks the mcp service's /healthz, beside its MCP endpoint.
+func mcpCheck(mcpURL string) health.Check {
+	return health.Check{Name: "mcp", Run: func(ctx context.Context) (string, error) {
+		u, err := url.Parse(mcpURL)
+		if err != nil {
+			return "", errors.New("STARPATH_MCP_URL is not a URL")
+		}
+		u.Path, u.RawQuery = "/healthz", ""
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		if err != nil {
+			return "", errors.New("the mcp service's URL is not valid")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return "", errors.New("the mcp service doesn't answer")
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return "", fmt.Errorf("the mcp service answered %d", resp.StatusCode)
+		}
+		return "", nil
+	}}
+}
+
+// expireApprovals marks pending approval requests past their expiry as expired, every
+// interval, until ctx ends. Reads already report them as expired.
+func expireApprovals(ctx context.Context, logger *slog.Logger, s *approvals.Service, interval time.Duration) {
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if n, err := s.ExpireDue(ctx); err != nil {
+				logger.Warn("expiring approval requests failed", slog.String("code", string(errs.From(err).Code)))
+			} else if n > 0 {
+				logger.Info("approval requests expired", slog.Int64("count", n))
+			}
+		}
+	}
 }
 
 // fail logs err with its error body (never the secrets the redactor holds) and returns

@@ -11,7 +11,6 @@ import (
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/audit"
 	"github.com/Bankole2000/starpath/packages/core/authz"
-	"github.com/Bankole2000/starpath/packages/core/errs"
 	"github.com/Bankole2000/starpath/packages/core/log"
 	"github.com/Bankole2000/starpath/packages/core/store"
 )
@@ -37,20 +36,11 @@ func (d Deps) inScope(ctx context.Context, p authz.Principal, fn func(pgx.Tx) er
 	return authz.InScope(ctx, d.Pool, p, fn)
 }
 
-// notYetApprovable refuses a sensitive action: until the gateway takes approval requests
-// (TASK-021), an action that needs an operator's approval is refused, never run.
-func (d Deps) notYetApprovable(ctx context.Context, tx pgx.Tx, p authz.Principal, action, targetOwner string) error {
-	if d.Approvals == nil {
-		return nil
+func deref(s *string) string {
+	if s == nil {
+		return ""
 	}
-	sensitive, err := d.Approvals.IsSensitive(ctx, tx, p, action, targetOwner)
-	if err != nil || !sensitive {
-		return err
-	}
-	return errs.New(gen.ErrAuthForbidden,
-		errs.WithMessage("This action needs an operator's approval, and this gateway can't take approval requests yet."),
-		errs.WithHint("Ask an operator to do it, or wait for a gateway that accepts approval requests."),
-		errs.WithDetail("action", action))
+	return *s
 }
 
 func target(kind, id string) string {
@@ -188,30 +178,47 @@ func (d Deps) getAgent(w http.ResponseWriter, r *http.Request, p authz.Principal
 
 // createAgent registers an agent for the caller's application (or, for operators, any
 // application or none), with scopes within the owner's capabilities that the caller holds.
+// When the caller must ask for it (approvals), it answers 202 with an approval request.
 func (d Deps) createAgent(w http.ResponseWriter, r *http.Request, p authz.Principal) {
+	raw, readErr := d.readBody(r)
+	if readErr == nil {
+		var in gen.AgentCreate
+		if decodeJSON(raw, contracts.SchemaAgentCreate, &in) == nil {
+			pending, err := d.requestIfSensitive(r, p, sensitive{
+				action: audit.AgentsCreate, scope: gen.ScopeAgentsWrite, params: &in,
+				check: func(tx pgx.Tx) (string, error) { return "", checkAgentCreate(r.Context(), tx, p, &in) },
+				// An application's agent: the request is on its application.
+				targetOf: func() string { return target("application", deref(in.OwnerApplicationID)) },
+			})
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			if pending != nil {
+				writePending(w, pending)
+				return
+			}
+		}
+	}
 	var out gen.Agent
 	err := d.audited(r, p, audit.AgentsCreate, func(tx pgx.Tx) (string, error) {
 		if err := p.Require(gen.ScopeAgentsWrite); err != nil {
 			return "", err
 		}
+		if readErr != nil {
+			return "", readErr
+		}
 		var in gen.AgentCreate
-		if err := d.decode(r, contracts.SchemaAgentCreate, &in); err != nil {
+		if err := decodeJSON(raw, contracts.SchemaAgentCreate, &in); err != nil {
 			return "", err
 		}
-		owner, err := authz.AgentOwner(p, in.OwnerApplicationID)
-		if err != nil {
+		if err := checkAgentCreate(r.Context(), tx, p, &in); err != nil {
 			return "", err
 		}
-		if err := authz.CheckAgentScopes(r.Context(), tx, p, owner, in.Scopes); err != nil {
+		if err := d.refuseIfSensitive(r.Context(), tx, p, audit.AgentsCreate, ""); err != nil {
 			return "", err
 		}
-		if err := authz.CheckApprovalPolicy(p, in.ApprovalPolicy); err != nil {
-			return "", err
-		}
-		if err := d.notYetApprovable(r.Context(), tx, p, audit.AgentsCreate, ""); err != nil {
-			return "", err
-		}
-		in.OwnerApplicationID = owner
+		var err error
 		out, err = store.CreateAgent(r.Context(), tx, in)
 		return target("agent", out.ID), err
 	})
@@ -224,32 +231,50 @@ func (d Deps) createAgent(w http.ResponseWriter, r *http.Request, p authz.Princi
 }
 
 // updateAgent changes an agent's scopes (within its owner's capabilities and the caller's
-// scopes) or approval policy (never by an agent). It applies from the next request.
+// scopes) or approval policy (never by an agent). It applies from the next request. When
+// the caller must ask for it (approvals), it answers 202 with an approval request.
 func (d Deps) updateAgent(w http.ResponseWriter, r *http.Request, p authz.Principal) {
 	id := r.PathValue("id")
+	t := target("agent", id)
+	raw, readErr := d.readBody(r)
+	if readErr == nil {
+		var in gen.AgentUpdate
+		if decodeJSON(raw, contracts.SchemaAgentUpdate, &in) == nil {
+			pending, err := d.requestIfSensitive(r, p, sensitive{
+				action: audit.AgentsUpdate, scope: gen.ScopeAgentsWrite, target: t,
+				params: agentUpdateParams{AgentID: id, Update: in},
+				check: func(tx pgx.Tx) (string, error) {
+					existing, err := checkAgentUpdate(r.Context(), tx, p, id, in)
+					return existing.ID, err
+				},
+			})
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			if pending != nil {
+				writePending(w, pending)
+				return
+			}
+		}
+	}
 	var out gen.Agent
 	err := d.audited(r, p, audit.AgentsUpdate, func(tx pgx.Tx) (string, error) {
-		t := target("agent", id)
 		if err := p.Require(gen.ScopeAgentsWrite); err != nil {
 			return t, err
 		}
+		if readErr != nil {
+			return t, readErr
+		}
 		var in gen.AgentUpdate
-		if err := d.decode(r, contracts.SchemaAgentUpdate, &in); err != nil {
+		if err := decodeJSON(raw, contracts.SchemaAgentUpdate, &in); err != nil {
 			return t, err
 		}
-		existing, err := store.GetAgent(r.Context(), tx, id)
+		existing, err := checkAgentUpdate(r.Context(), tx, p, id, in)
 		if err != nil {
 			return t, err
 		}
-		if in.Scopes != nil {
-			if err := authz.CheckAgentScopes(r.Context(), tx, p, existing.OwnerApplicationID, in.Scopes); err != nil {
-				return t, err
-			}
-		}
-		if err := authz.CheckApprovalPolicy(p, in.ApprovalPolicy); err != nil {
-			return t, err
-		}
-		if err := d.notYetApprovable(r.Context(), tx, p, audit.AgentsUpdate, existing.ID); err != nil {
+		if err := d.refuseIfSensitive(r.Context(), tx, p, audit.AgentsUpdate, existing.ID); err != nil {
 			return t, err
 		}
 		out, err = store.UpdateAgent(r.Context(), tx, id, in)
@@ -306,7 +331,7 @@ func (d Deps) createCredential(w http.ResponseWriter, r *http.Request, p authz.P
 		if err := d.decode(r, contracts.SchemaCredentialCreate, &in); err != nil {
 			return "", err
 		}
-		if err := d.notYetApprovable(r.Context(), tx, p, audit.CredentialsCreate, in.PrincipalID); err != nil {
+		if err := d.refuseIfSensitive(r.Context(), tx, p, audit.CredentialsCreate, in.PrincipalID); err != nil {
 			return "", err
 		}
 		var err error
@@ -321,12 +346,30 @@ func (d Deps) createCredential(w http.ResponseWriter, r *http.Request, p authz.P
 	writeJSON(w, http.StatusCreated, out)
 }
 
-// revokeCredential revokes a credential from the next request on.
+// revokeCredential revokes a credential from the next request on. When the caller must
+// ask for it (by default, an application or agent revoking another principal's credential),
+// it answers 202 with an approval request and revokes nothing.
 func (d Deps) revokeCredential(w http.ResponseWriter, r *http.Request, p authz.Principal) {
 	id := r.PathValue("id")
+	t := target("credential", id)
+	pending, err := d.requestIfSensitive(r, p, sensitive{
+		action: audit.CredentialsRevoke, scope: gen.ScopeCredentialsRevoke, target: t,
+		params: revokeParams{CredentialID: id},
+		check: func(tx pgx.Tx) (string, error) {
+			c, err := store.GetCredential(r.Context(), tx, id)
+			return c.PrincipalID, err
+		},
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if pending != nil {
+		writePending(w, pending)
+		return
+	}
 	var out gen.Credential
-	err := d.audited(r, p, audit.CredentialsRevoke, func(tx pgx.Tx) (string, error) {
-		t := target("credential", id)
+	err = d.audited(r, p, audit.CredentialsRevoke, func(tx pgx.Tx) (string, error) {
 		if err := p.Require(gen.ScopeCredentialsRevoke); err != nil {
 			return t, err
 		}
@@ -334,7 +377,7 @@ func (d Deps) revokeCredential(w http.ResponseWriter, r *http.Request, p authz.P
 		if err != nil {
 			return t, err
 		}
-		if err := d.notYetApprovable(r.Context(), tx, p, audit.CredentialsRevoke, existing.PrincipalID); err != nil {
+		if err := d.refuseIfSensitive(r.Context(), tx, p, audit.CredentialsRevoke, existing.PrincipalID); err != nil {
 			return t, err
 		}
 		out, err = store.RevokeCredential(r.Context(), tx, id)

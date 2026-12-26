@@ -1,0 +1,25 @@
+meta {
+  name: Decline a request
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/approvals/{{approvalId}}/decline
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+body:json {
+  {
+    "reason": "Not needed."
+  }
+}
+
+docs {
+  operationId: declineApproval
+}

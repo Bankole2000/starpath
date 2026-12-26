@@ -1,0 +1,19 @@
+meta {
+  name: Who am I
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/whoami
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{credential}}
+}
+
+docs {
+  operationId: getWhoami
+}

@@ -34,6 +34,12 @@ type identity struct {
 
 func newIdentity(t *testing.T) *identity {
 	t.Helper()
+	return newIdentityWith(t, approvals.DefaultSettings)
+}
+
+// newIdentityWith is newIdentity with the given approval settings.
+func newIdentityWith(t *testing.T, as approvals.Settings) *identity {
+	t.Helper()
 	ctx, pool, _ := testenv.Database(t)
 	rdb := testenv.Redis(t)
 	tok, err := authz.NewToken(authz.Operator)
@@ -45,10 +51,12 @@ func newIdentity(t *testing.T) *identity {
 	}
 	s := authz.DefaultSettings
 	var logs bytes.Buffer
+	svc := approvals.New(pool, as, s.SearchMaxResults)
+	RegisterApprovalHandlers(svc)
 	h := New(Deps{
 		Auth: authz.NewAuthenticator(pool, s), Limiter: &authz.Limiter{Redis: rdb},
 		Log:  log.New(&logs, log.Options{Service: "gateway", CoordinateDecimals: -1}),
-		Pool: pool, Settings: s, Approvals: approvals.New(pool, approvals.DefaultSettings, s.SearchMaxResults),
+		Pool: pool, Settings: s, Approvals: svc,
 	})
 	return &identity{t: t, ctx: ctx, pool: pool, h: h, operator: tok.String()}
 }
@@ -319,35 +327,6 @@ func TestOnlyOperatorsManageApplicationsAndAgentsNeverSetPolicies(t *testing.T) 
 	id.want("admin-bot widens its scopes", resp, body, http.StatusForbidden, gen.ErrAuthForbidden)
 }
 
-// Sensitive actions (APPROVAL_REQUIRED_ACTIONS, an agent's approval policy) are refused and
-// never run until the gateway takes approval requests (TASK-021).
-func TestSensitiveActionsAreRefusedNotRun(t *testing.T) {
-	id := newIdentity(t)
-	_, cred := id.app("acme", allAppCaps...)
-	resp, body := id.call("POST", "/v1/agents", "/v1/agents", cred.Secret, gen.AgentCreate{Name: "bot", Scopes: []gen.Scope{gen.ScopeAgentsRead}})
-	id.want("register", resp, body, http.StatusCreated)
-	bot := decodeAs[gen.Agent](t, body)
-	resp, body = id.call("POST", "/v1/credentials", "/v1/credentials", cred.Secret,
-		gen.CredentialCreate{PrincipalType: "agent", PrincipalID: bot.ID, Scopes: bot.Scopes})
-	id.want("issue", resp, body, http.StatusCreated)
-	botCred := decodeAs[gen.IssuedCredential](t, body)
-
-	// Revoking another principal's credential (its agent's) needs approval by default.
-	resp, body = id.call("POST", "/v1/credentials/"+botCred.Credential.ID+"/revoke", "/v1/credentials/{id}/revoke", cred.Secret, nil)
-	id.want("revoke the agent's credential", resp, body, http.StatusForbidden, gen.ErrAuthForbidden)
-	var revoked *time.Time
-	if err := id.pool.QueryRow(id.ctx, "SELECT revoked_at FROM credentials WHERE id = $1", botCred.Credential.ID).Scan(&revoked); err != nil || revoked != nil {
-		t.Errorf("the credential was revoked: %v, %v", revoked, err)
-	}
-	// Its own credential: no approval needed. An operator: never.
-	resp, body = id.call("POST", "/v1/credentials/"+cred.Credential.ID+"/revoke", "/v1/credentials/{id}/revoke", cred.Secret, nil)
-	id.want("revoke its own", resp, body, http.StatusOK)
-	resp, body = id.call("POST", "/v1/credentials/"+botCred.Credential.ID+"/revoke", "/v1/credentials/{id}/revoke", id.operator, nil)
-	id.want("the operator revokes", resp, body, http.StatusOK)
-}
-
-// TC-024: every privileged action, allowed or refused, writes exactly one audit record; the
-// search filters return only matching records; the application role can't change them.
 func TestEveryPrivilegedActionIsAuditedOnce(t *testing.T) {
 	id := newIdentity(t)
 	a, cred := id.app("audited", allAppCaps...)                                                                                       // applications.create, credentials.create

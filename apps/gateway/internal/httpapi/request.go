@@ -21,17 +21,32 @@ const DefaultMaxBodyBytes = 1 << 20
 // decode reads r's JSON body, validates it against schema (every problem is reported with
 // its path, as VALIDATION_FAILED) and decodes it into v.
 func (d Deps) decode(r *http.Request, schema string, v any) error {
+	raw, err := d.readBody(r)
+	if err != nil {
+		return err
+	}
+	return decodeJSON(raw, schema, v)
+}
+
+// readBody reads r's body, at most MaxBodyBytes.
+func (d Deps) readBody(r *http.Request) ([]byte, error) {
 	limit := d.MaxBodyBytes
 	if limit <= 0 {
 		limit = DefaultMaxBodyBytes
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil {
-		return invalid("", "The request body could not be read.")
+		return nil, invalid("", "The request body could not be read.")
 	}
 	if int64(len(raw)) > limit {
-		return invalid("", "The request body is larger than "+strconv.FormatInt(limit, 10)+" bytes.")
+		return nil, invalid("", "The request body is larger than "+strconv.FormatInt(limit, 10)+" bytes.")
 	}
+	return raw, nil
+}
+
+// decodeJSON validates raw against schema (every problem is reported with its path, as
+// VALIDATION_FAILED) and decodes it into v.
+func decodeJSON(raw []byte, schema string, v any) error {
 	if len(raw) == 0 {
 		return invalid("", "The request needs a JSON body.")
 	}

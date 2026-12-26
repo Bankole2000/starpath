@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Starpath gateway (M2)",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

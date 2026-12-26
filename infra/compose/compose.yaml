@@ -131,6 +131,8 @@ services:
       STARPATH_REDIS_PASSWORD_FILE: /run/secrets/redis_password
       STARPATH_OPERATOR_TOKEN_FILE: /run/secrets/operator_token
       STARPATH_MCP_URL: http://mcp:19481/mcp
+      # starpath.yaml deployment.name, reported by /v1/health.
+      STARPATH_DEPLOYMENT_NAME: ${COMPOSE_PROJECT_NAME:-starpath}
       # Comma-separated (starpath.yaml gateway.corsOrigins).
       GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-http://127.0.0.1:19483}
       STARPATH_LOG_LEVEL: ${STARPATH_LOG_LEVEL:-info}
