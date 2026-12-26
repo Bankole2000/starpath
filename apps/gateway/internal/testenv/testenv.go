@@ -20,6 +20,9 @@ import (
 	"github.com/Bankole2000/starpath/packages/core/store"
 )
 
+// migrateLock is the advisory lock key that serializes test migrations ("starpath" in ASCII).
+const migrateLock int64 = 0x7374617270617468
+
 // Database creates an empty database, applies every migration and drops it when the test
 // ends. It returns the database's URL too, for tests that start the whole gateway.
 func Database(t *testing.T) (context.Context, *pgxpool.Pool, string) {
@@ -54,7 +57,16 @@ func Database(t *testing.T) (context.Context, *pgxpool.Pool, string) {
 		pool.Close()
 		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
 	})
-	if _, err := store.Migrate(ctx, pool); err != nil {
+	// Test packages run at the same time, and the first migration creates the cluster-wide
+	// starpath_app role when it is missing: two databases migrating at once on a fresh server
+	// both try to create it. An advisory lock on the admin database (which every test connects
+	// to) runs migrations one at a time.
+	if _, err := admin.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateLock); err != nil {
+		t.Fatalf("lock migrations: %v", err)
+	}
+	_, err = store.Migrate(ctx, pool)
+	_, _ = admin.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrateLock)
+	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	return ctx, pool, u.String()
