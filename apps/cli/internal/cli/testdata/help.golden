@@ -8,6 +8,8 @@ Usage:
   starpath [command]
 
 Available Commands:
+  agents      Register agents, manage their permissions and read the audit trail
+  apps        Manage the applications that use Starpath, their permissions and their credentials
   completion  Print the shell completion script
   config      Work with starpath.yaml
   data        Import and inspect dataset versions

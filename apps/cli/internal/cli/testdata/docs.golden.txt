@@ -2,6 +2,16 @@ starpath 1.2.3
 
 Commands
   starpath                      Run and operate a Starpath geospatial deployment
+  starpath agents audit         Search the audit trail, newest first
+  starpath agents list          List the agents you may see
+  starpath agents permissions   Show an agent's scopes and approval policy, or change them
+  starpath agents register      Register an agent for an application
+  starpath apps create          Create an application (operators)
+  starpath apps keys create     Issue a credential for an application; its secret is printed once
+  starpath apps keys list       List an application's credentials (never their secrets)
+  starpath apps keys revoke     Revoke a credential; requests with it fail from the next one
+  starpath apps list            List the applications you may see
+  starpath apps permissions     Show an application's capabilities, rate limit and status, or change them (operators)
   starpath completion           Print the shell completion script
   starpath config validate      Check starpath.yaml against its schema; list every problem with its path (exit 2)
   starpath data                 Import and inspect dataset versions

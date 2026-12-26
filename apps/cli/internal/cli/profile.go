@@ -62,7 +62,7 @@ func newProfileAddCmd(app *App) *cobra.Command {
 			"or read from stdin otherwise (e.g. `starpath profile add prod --url https://… < cred.txt`).\n" +
 			"It is checked with the gateway (GET /v1/whoami) unless --no-check, then stored in the OS\n" +
 			"credential store. With --dry-run nothing is stored.",
-		Args: exactArgs(1, "a profile name"),
+		Args: oneArg("a profile name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			if err := remote.CheckName(name); err != nil {
@@ -217,7 +217,7 @@ func newProfileUseCmd(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "use <name>",
 		Short: "Make a profile current: commands outside a deployment folder use it without --profile",
-		Args:  exactArgs(1, "a profile name"),
+		Args:  oneArg("a profile name"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			name := args[0]
 			path, profiles, err := app.userConfig()
@@ -244,7 +244,7 @@ func newProfileRemoveCmd(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "remove <name>",
 		Short: "Remove a profile and its credential from the OS credential store",
-		Args:  exactArgs(1, "a profile name"),
+		Args:  oneArg("a profile name"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			name := args[0]
 			path, profiles, err := app.userConfig()
@@ -301,10 +301,10 @@ func profileHuman(p gen.Profile, verb string) func(io.Writer) error {
 	}
 }
 
-// exactArgs requires n arguments, as a usage error naming what is missing.
-func exactArgs(n int, what string) cobra.PositionalArgs {
+// oneArg requires exactly one argument, as a usage error naming what is missing.
+func oneArg(what string) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
-		if len(args) == n {
+		if len(args) == 1 {
 			return nil
 		}
 		return errs.New(gen.ErrUsageInvalid,
