@@ -1,0 +1,4 @@
+[
+  { "description": "profiles missing", "expectPaths": [""], "document": {} },
+  { "description": "a profile without a URL", "expectPaths": ["/profiles/0"], "document": { "profiles": [{ "name": "staging", "current": false }] } }
+]

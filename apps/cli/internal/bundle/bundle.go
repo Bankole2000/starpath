@@ -10,11 +10,13 @@ import (
 
 //go:generate go run ./syncbundle -from ../../../../infra/compose -to files
 
-//go:embed files
+// all: so the template .env.example, a dotfile, is embedded too.
+//
+//go:embed all:files
 var embedded embed.FS
 
-// Files is the bundle, rooted at its top folder (compose.yaml, starpath.example.yaml,
-// images/...).
+// Files is the bundle, rooted at its top folder (compose.yaml, .env.example,
+// starpath.example.yaml, images/...).
 func Files() fs.FS {
 	sub, err := fs.Sub(embedded, "files")
 	if err != nil {

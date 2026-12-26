@@ -1,0 +1,6 @@
+[
+  { "description": "name with upper case", "expectPaths": ["/name"], "document": { "name": "Staging", "url": "https://x.example.com", "current": false } },
+  { "description": "not an http URL", "expectPaths": ["/url"], "document": { "name": "staging", "url": "ftp://x.example.com", "current": false } },
+  { "description": "current missing", "expectPaths": [""], "document": { "name": "staging", "url": "https://x.example.com" } },
+  { "description": "a credential field", "expectPaths": [""], "document": { "name": "staging", "url": "https://x.example.com", "current": false, "credential": "sp_op_abcdefgh_secret" } }
+]

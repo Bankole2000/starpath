@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/profile.v1.json",
+  "title": "Profile",
+  "description": "A named remote deployment the CLI talks to through its gateway (`starpath profile add | use | remove --json`; FT-023). Its URL is in the user configuration file and its credential in the OS credential store (service `starpath`, account = the name), never here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "url", "current"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$",
+      "description": "Lower case letters, digits and hyphens, starting with a letter."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "The gateway's base URL, e.g. https://starpath.example.com."
+    },
+    "current": {
+      "type": "boolean",
+      "description": "Selected by `starpath profile use`: commands outside a deployment folder use it when --profile is not given."
+    },
+    "whoami": {
+      "$ref": "whoami.v1.json",
+      "description": "Who the credential authenticates as, when the command checked it with the gateway (`profile add`)."
+    }
+  }
+}

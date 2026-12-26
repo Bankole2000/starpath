@@ -13,6 +13,7 @@ import (
 
 	"github.com/Bankole2000/starpath/apps/cli/internal/compose"
 	"github.com/Bankole2000/starpath/apps/cli/internal/doctor"
+	"github.com/Bankole2000/starpath/apps/cli/internal/remote"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
 	"github.com/Bankole2000/starpath/packages/core/errs"
 )
@@ -32,6 +33,12 @@ type Env struct {
 	Runner doctor.Runner
 	// Exec runs docker compose for up, status, logs and down; nil means the host.
 	Exec compose.Exec
+	// Credentials keeps profile credentials; nil means the OS credential store. Tests use
+	// a fake.
+	Credentials remote.CredentialStore
+	// ReadSecret asks for a secret on the terminal without echo (profile add); nil means
+	// secrets are read from stdin.
+	ReadSecret func(prompt string) (string, error)
 }
 
 // Globals are the flags every command takes (docs/DESIGN.md, Output conventions).
@@ -97,6 +104,9 @@ func run(ctx context.Context, env Env, extend func(root *cobra.Command, app *App
 		if err := validateGlobals(g); err != nil {
 			return err
 		}
+		if err := checkProfileFlag(cmd, g); err != nil {
+			return err
+		}
 		if g.Timeout > 0 {
 			var c context.Context
 			c, cancel = context.WithTimeout(cmd.Context(), g.Timeout) //nolint:gosec // cancel runs in the deferred call above
@@ -141,7 +151,7 @@ func newRoot(app *App) *cobra.Command {
 	f.DurationVar(&app.Globals.Timeout, "timeout", 0, "stop after this long, e.g. 30s or 5m (0: the command's own limit)")
 	f.BoolVarP(&app.Globals.Verbose, "verbose", "v", false, "print more detail on stderr")
 	f.BoolVarP(&app.Globals.Quiet, "quiet", "q", false, "print only results, warnings and errors")
-	f.StringVar(&app.Globals.Profile, "profile", "", "remote deployment profile (from M2)")
+	f.StringVar(&app.Globals.Profile, "profile", "", "remote deployment profile, for commands that use a gateway")
 	f.StringVar(&app.Globals.Config, "config", "", "path to starpath.yaml (default: ./starpath.yaml)")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError(err) })
 
@@ -154,6 +164,7 @@ func newRoot(app *App) *cobra.Command {
 		newLogsCmd(app),
 		newDownCmd(app),
 		newDataCmd(app),
+		newProfileCmd(app),
 		newVersionCmd(app),
 		newCompletionCmd(app),
 		newDocsCmd(app),
@@ -167,12 +178,22 @@ func validateGlobals(g Globals) error {
 		return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--verbose and --quiet can't be used together."))
 	case g.Timeout < 0:
 		return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--timeout must not be negative."))
-	case g.Profile != "":
-		return errs.New(gen.ErrUsageInvalid,
-			errs.WithMessage("Remote profiles are not available yet."),
-			errs.WithHint("This version manages the local deployment only; leave out --profile."))
 	}
 	return nil
+}
+
+// UsesGateway is the annotation of commands that talk to a gateway and so take --profile
+// (remote.Resolve). Local commands (init, up, status, data, …) manage the deployment folder
+// they run in, and profile commands name their profile as an argument.
+const UsesGateway = "starpath/uses-gateway"
+
+func checkProfileFlag(cmd *cobra.Command, g Globals) error {
+	if g.Profile == "" || cmd.Annotations[UsesGateway] == "true" {
+		return nil
+	}
+	return errs.New(gen.ErrUsageInvalid,
+		errs.WithMessage("%q doesn't take --profile.", cmd.CommandPath()),
+		errs.WithHint("--profile chooses the gateway of commands that use one; leave it out here."))
 }
 
 // noArgs rejects arguments to a command that has subcommands or takes none, as a usage error

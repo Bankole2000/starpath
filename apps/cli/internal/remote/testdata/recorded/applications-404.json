@@ -1,0 +1,5 @@
+{
+  "method": "GET", "path": "/v1/applications/2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b", "status": 404, "schema": "error.v1.json", "wantCode": "NOT_FOUND", "wantExit": 1,
+  "headers": { "Content-Type": "application/json", "X-Request-Id": "req_718293a4b5c6" },
+  "body": { "error": { "code": "NOT_FOUND", "message": "No application has this ID.", "details": { "id": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b" } } }
+}

@@ -1,0 +1,5 @@
+{
+  "method": "GET", "path": "/v1/meta", "status": 200, "schema": "meta.v1.json",
+  "headers": { "Content-Type": "application/json", "X-Request-Id": "req_5f60718293a4" },
+  "body": { "apiVersion": "v1", "serverVersion": "0.2.0", "minimumCliVersion": "0.2.0", "mcpProtocolVersion": "2026-07-28" }
+}

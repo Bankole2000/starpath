@@ -1,0 +1,16 @@
+{
+  "method": "POST", "path": "/v1/credentials/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/revoke", "status": 202, "schema": "approval-request.v1.json", "wantCode": "APPROVAL_REQUIRED", "wantExit": 5,
+  "headers": { "Content-Type": "application/json", "Location": "/v1/approvals/apr_3f9a1c2b4d5e6f70", "X-Request-Id": "req_60718293a4b5" },
+  "body": {
+    "id": "apr_3f9a1c2b4d5e6f70",
+    "status": "pending",
+    "action": "credentials.revoke",
+    "target": "credential:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "preview": { "credential": { "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "prefix": "m4p7r1zz" }, "revoke": true },
+    "requestedBy": { "principalType": "agent", "principalId": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9", "name": "ops-assistant" },
+    "interface": "cli",
+    "applicationId": "2b0f3c5e-8d7a-4e1f-9c6b-1a2d3e4f5a6b",
+    "createdAt": "2026-12-25T10:00:00Z",
+    "expiresAt": "2026-12-26T10:00:00Z"
+  }
+}

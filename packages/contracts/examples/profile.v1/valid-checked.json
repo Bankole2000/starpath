@@ -1,0 +1,11 @@
+{
+  "name": "local-test",
+  "url": "http://127.0.0.1:19480",
+  "current": false,
+  "whoami": {
+    "principalType": "operator",
+    "principalId": "00000000-0000-0000-0000-000000000001",
+    "scopes": ["health:read", "approvals:decide"],
+    "credential": { "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "prefix": "k3x9q2ab" }
+  }
+}

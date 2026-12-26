@@ -30,6 +30,12 @@ func main() {
 		StdoutTTY: term.IsTerminal(int(os.Stdout.Fd())), //nolint:gosec // file descriptors fit in an int
 		StderrTTY: term.IsTerminal(int(os.Stderr.Fd())), //nolint:gosec // file descriptors fit in an int
 		Build:     cli.NewBuildInfo(version, commit, date),
+		ReadSecret: func(prompt string) (string, error) {
+			_, _ = os.Stderr.WriteString(prompt)
+			b, err := term.ReadPassword(int(os.Stdin.Fd())) //nolint:gosec // file descriptors fit in an int
+			_, _ = os.Stderr.WriteString("\n")
+			return string(b), err
+		},
 	})
 	stop()
 	os.Exit(code)

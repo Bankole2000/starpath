@@ -49,8 +49,8 @@ cd ~/starpath-local
 
 `init` writes:
 - `starpath.yaml` (the configuration; check it with `starpath config validate`);
-- `compose.yaml`, the PostGIS image's build files and `.env`;
-- generated passwords in `secrets/` (mode 0600);
+- `compose.yaml`, the PostGIS image's build files and `.env`, with `.env.example` beside it listing every variable. The variables that come from `starpath.yaml` (name, data folder, log level, bind address, gateway port, CORS origins, image overrides) are written again by every `starpath up`, so change them in `starpath.yaml`. Settings such as `RATE_LIMIT_DEFAULT_RPS` go in `.env`, and `up` keeps them;
+- generated passwords and the bootstrap operator credential in `secrets/` (mode 0600);
 - the `data/` folder.
 
 It refuses to overwrite an existing deployment unless you pass `--force`, and it never replaces existing secrets. The commands below run from the deployment folder, where they find `starpath.yaml`. From elsewhere, pass `--config <folder>/starpath.yaml`.

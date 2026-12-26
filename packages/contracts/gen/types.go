@@ -769,6 +769,33 @@ const PrincipalRefPrincipalTypeAgent PrincipalRefPrincipalType = "agent"
 const PrincipalRefPrincipalTypeApplication PrincipalRefPrincipalType = "application"
 const PrincipalRefPrincipalTypeOperator PrincipalRefPrincipalType = "operator"
 
+// A named remote deployment the CLI talks to through its gateway (`starpath
+// profile add | use | remove --json`; FT-023). Its URL is in the user
+// configuration file and its credential in the OS credential store (service
+// `starpath`, account = the name), never here.
+type Profile struct {
+	// Selected by `starpath profile use`: commands outside a deployment folder use it
+	// when --profile is not given.
+	Current bool `json:"current" yaml:"current"`
+
+	// Lower case letters, digits and hyphens, starting with a letter.
+	Name string `json:"name" yaml:"name"`
+
+	// The gateway's base URL, e.g. https://starpath.example.com.
+	URL string `json:"url" yaml:"url"`
+
+	// Who the credential authenticates as, when the command checked it with the
+	// gateway (`profile add`).
+	Whoami *Whoami `json:"whoami,omitempty,omitzero" yaml:"whoami,omitempty"`
+}
+
+// Output of `starpath profile list --json`: the named profiles, by name. No
+// credentials.
+type ProfileList struct {
+	// Profiles corresponds to the JSON schema field "profiles".
+	Profiles []Profile `json:"profiles" yaml:"profiles"`
+}
+
 // Per-credential token bucket. Missing values use RATE_LIMIT_DEFAULT_RPS (50) and
 // RATE_LIMIT_DEFAULT_BURST (100).
 type RateLimit struct {

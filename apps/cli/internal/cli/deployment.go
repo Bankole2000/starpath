@@ -29,7 +29,8 @@ func newInitCmd(app *App) *cobra.Command {
 		Use:   "init",
 		Short: "Create a deployment: starpath.yaml, the Compose bundle and generated secrets",
 		Long: "Create a deployment folder: starpath.yaml, compose.yaml and the images it builds, a .env\n" +
-			"for Compose, generated passwords in secrets/ (mode 0600) and the data folder.\n" +
+			"for Compose, generated passwords and the bootstrap operator credential in secrets/ (mode 0600),\n" +
+			"and the data folder.\n" +
 			"It refuses to overwrite a deployment without --force; existing secrets are always kept.",
 		Args: noArgs,
 		RunE: func(*cobra.Command, []string) error {

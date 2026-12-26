@@ -67,6 +67,10 @@ const (
 	SchemaMeta                   = "meta.v1.json"
 	SchemaAuditSearch            = "audit-search.v1.json"
 	SchemaRevokeCredentialResult = "revoke-credential-result.v1.json" //nolint:gosec // a schema file name, not a credential
+
+	// M2: CLI remote profiles (TASK-023).
+	SchemaProfile     = "profile.v1.json"
+	SchemaProfileList = "profile-list.v1.json"
 )
 
 // OperatorOnlyScopes are held only by operators and never granted to an application or agent

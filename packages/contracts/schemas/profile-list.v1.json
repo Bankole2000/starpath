@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/profile-list.v1.json",
+  "title": "ProfileList",
+  "description": "Output of `starpath profile list --json`: the named profiles, by name. No credentials.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profiles"],
+  "properties": {
+    "profiles": {
+      "type": "array",
+      "items": { "$ref": "profile.v1.json" }
+    }
+  }
+}

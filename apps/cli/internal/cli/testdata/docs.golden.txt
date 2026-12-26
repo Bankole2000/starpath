@@ -14,6 +14,10 @@ Commands
   starpath help                 Help about any command
   starpath init                 Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   starpath logs                 Show a service's structured logs (postgres, redis or pipeline)
+  starpath profile add          Add a profile; the credential is read from a prompt or from stdin, never from a flag
+  starpath profile list         List the profiles and which one is current (no credentials)
+  starpath profile remove       Remove a profile and its credential from the OS credential store
+  starpath profile use          Make a profile current: commands outside a deployment folder use it without --profile
   starpath status               Show each service's state, health, version and checks; exit 4 when anything is unhealthy
   starpath up                   Start the deployment, apply migrations and wait until every service is healthy
   starpath version              Print the starpath version
@@ -23,7 +27,7 @@ Global flags
   --dry-run                     show what would change without changing anything (where meaningful)
   --json                        print the result as one JSON document on stdout
   --non-interactive             never prompt; fail instead when input is needed
-  --profile                     remote deployment profile (from M2)
+  --profile                     remote deployment profile, for commands that use a gateway
   --quiet                       print only results, warnings and errors
   --timeout                     stop after this long, e.g. 30s or 5m (0: the command's own limit)
   --verbose                     print more detail on stderr

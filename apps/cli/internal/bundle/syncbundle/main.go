@@ -13,10 +13,12 @@ import (
 	"strings"
 )
 
-// The files the CLI embeds: the bundle itself, the configuration example and the images
-// built on the host. The bundle's .env.example is documentation; init writes the real .env.
+// The files the CLI embeds: the bundle itself, the configuration example, the template of
+// every variable (.env.example, which init writes beside the generated file it documents)
+// and the images built on the host.
 func included(rel string) bool {
-	return rel == "compose.yaml" || rel == "starpath.example.yaml" || strings.HasPrefix(rel, "images/")
+	return rel == "compose.yaml" || rel == "starpath.example.yaml" || rel == ".env.example" ||
+		strings.HasPrefix(rel, "images/")
 }
 
 func main() {

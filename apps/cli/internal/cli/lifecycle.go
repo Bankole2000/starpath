@@ -91,7 +91,8 @@ func newUpCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "up",
 		Short: "Start the deployment, apply migrations and wait until every service is healthy",
-		Long: "Start PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\n" +
+		Long: "Bring the deployment's " + deploy.EnvFile + " up to date with " + deploy.ConfigFile + " (its other settings are kept),\n" +
+			"start PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\n" +
 			"and wait until every health check passes. Prints the deployment's status.\n" +
 			"With --wait (the default) it stops at the first service that doesn't become healthy and shows\n" +
 			"its last log lines. --timeout bounds the wait (default " + UpTimeoutVar + " or " + DefaultUpTimeout.String() + ").",
@@ -111,6 +112,23 @@ func (a *App) up(ctx context.Context, wait bool) error {
 	d, err := a.loadDeployment()
 	if err != nil {
 		return err
+	}
+	// Deployments made before M2 have no operator credential; the gateway needs one.
+	written, err := deploy.EnsureOperatorToken(d.project.Dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range written {
+		a.Out.Infof("Wrote %s (mode 0600).", p)
+	}
+	// Compose reads the published address, port and images from the env file, so it follows
+	// starpath.yaml (edited since init, or from before M2); its other settings are kept.
+	changed, err := deploy.SyncEnv(d.project.Dir, d.config, a.Env.Build.Version)
+	if err != nil {
+		return err
+	}
+	if changed {
+		a.Out.Infof("Updated %s from %s.", deploy.EnvFile, deploy.ConfigFile)
 	}
 	timeout, err := a.upTimeout(ctx)
 	if err != nil {

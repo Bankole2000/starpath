@@ -17,6 +17,7 @@ Available Commands:
   help        Help about any command
   init        Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   logs        Show a service's structured logs (postgres, redis or pipeline)
+  profile     Manage the remote deployments the CLI talks to through their gateways
   status      Show each service's state, health, version and checks; exit 4 when anything is unhealthy
   up          Start the deployment, apply migrations and wait until every service is healthy
   version     Print the starpath version
@@ -27,7 +28,7 @@ Flags:
   -h, --help               help for starpath
       --json               print the result as one JSON document on stdout
       --non-interactive    never prompt; fail instead when input is needed
-      --profile string     remote deployment profile (from M2)
+      --profile string     remote deployment profile, for commands that use a gateway
   -q, --quiet              print only results, warnings and errors
       --timeout duration   stop after this long, e.g. 30s or 5m (0: the command's own limit)
   -v, --verbose            print more detail on stderr
