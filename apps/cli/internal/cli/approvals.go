@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
@@ -102,7 +103,8 @@ func principalText(p gen.PrincipalRef) string {
 // display makes server-supplied text safe to print to a terminal: text with a control
 // character or any other non-printable rune (a newline, an ANSI escape) is printed quoted
 // and escaped, so it can't forge or overwrite the lines around it, such as an approval
-// prompt's Action and Target. JSON output needs none of this: encoding/json escapes them.
+// prompt's Action and Target. JSON printed for people goes through jsonBlock, which does
+// the same for the runes encoding/json leaves as they are.
 func display(s string) string {
 	for _, r := range s {
 		if !unicode.IsPrint(r) {
@@ -215,6 +217,29 @@ func jsonBlock(w io.Writer, title string, v any) error {
 	if err := enc.Encode(v); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(w, "%s:\n  %s", title, buf.String())
+	_, err := fmt.Fprintf(w, "%s:\n  %s", title, escapeJSONText(buf.String()))
 	return err
+}
+
+// escapeJSONText escapes, as \uXXXX, every rune of encoded JSON that is neither a newline
+// nor printable. encoding/json escapes only the controls below U+0020 (and U+2028, U+2029);
+// it leaves DEL, the C1 controls (U+009B acts as ESC [ on some terminals) and
+// bidirectional overrides such as U+202E as they are, and text the requester chose, like
+// an agent's name in a preview, could use them to hide or reorder what the operator is
+// shown. Such runes can only occur inside JSON strings, so the result is still valid JSON
+// with the same value.
+func escapeJSONText(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n' || unicode.IsPrint(r):
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			r1, r2 := utf16.EncodeRune(r)
+			fmt.Fprintf(&b, "\\u%04x\\u%04x", r1, r2)
+		default:
+			fmt.Fprintf(&b, "\\u%04x", r)
+		}
+	}
+	return b.String()
 }

@@ -3,11 +3,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/Bankole2000/starpath/apps/cli/internal/remote"
 	"github.com/Bankole2000/starpath/packages/contracts"
+	"github.com/Bankole2000/starpath/packages/contracts/gen"
 )
 
 const (
@@ -167,6 +169,39 @@ func TestApprovalTextIsEscaped(t *testing.T) {
 	}
 	if got := e.gw.status(id); got != "pending" {
 		t.Errorf("status %s", got)
+	}
+}
+
+// The preview is JSON, and encoding/json leaves some controls as they are: DEL, C1 (U+009B
+// is ESC [ on some terminals), bidirectional overrides and invisible format characters.
+// Printed for the operator they are escaped, and the escaped text is the same JSON value.
+func TestApprovalPreviewIsEscaped(t *testing.T) {
+	e := newM2Env(t)
+	id := pend(t, e, credA)
+	name := "bot\u009b2K\u009b1AAction  nothing\u202eevil\u007f\U000E0041"
+	e.gw.mu.Lock()
+	e.gw.approvals[id].Preview = gen.ApprovalRequestPreview{"agent": map[string]any{"name": name, "scopes": []any{"health:read"}}}
+	e.gw.mu.Unlock()
+
+	r := e.as(t, "ops", "", "approvals", "approve", id, "--dry-run")
+	if r.code != 0 {
+		t.Fatalf("dry run: exit %d %s", r.code, r.stderr)
+	}
+	for _, c := range []rune{0x9b, 0x202e, 0x7f, 0xE0041} {
+		if strings.ContainsRune(r.stdout, c) {
+			t.Errorf("the preview printed U+%04X raw:\n%q", c, r.stdout)
+		}
+	}
+	_, after, ok := strings.Cut(r.stdout, "Preview:\n")
+	if !ok {
+		t.Fatalf("no preview:\n%s", r.stdout)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(after), &got); err != nil || got["agent"].(map[string]any)["name"] != name {
+		t.Errorf("the escaped preview isn't the same JSON value: %v\n%s", err, after)
+	}
+	if !strings.Contains(after, `\u009b`) || !strings.Contains(after, `\u202e`) || !strings.Contains(after, `\udb40\udc41`) {
+		t.Errorf("escapes missing:\n%s", after)
 	}
 }
 

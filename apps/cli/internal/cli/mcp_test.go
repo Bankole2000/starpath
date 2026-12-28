@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/Bankole2000/starpath/apps/cli/internal/remote"
 	"github.com/Bankole2000/starpath/packages/contracts"
 	"github.com/Bankole2000/starpath/packages/contracts/gen"
+	"github.com/Bankole2000/starpath/packages/core/errs"
 )
 
 // m2Gateway is a stub gateway for the approvals and MCP commands: whoami and meta, the
@@ -558,4 +560,22 @@ func TestMinimumVersionWarning(t *testing.T) {
 		t.Errorf("too old: exit %d\n%s", r.code, r.stderr)
 	}
 	jsonAs(t, contracts.SchemaApprovalRequestList, r) // the warning never reaches stdout
+}
+
+// Every MCP request (listing, calls) fails with the command's own reason when its context
+// ended: Ctrl+C is INTERRUPTED (exit 130), --timeout is TIMEOUT (exit 6); otherwise the
+// server is unavailable (exit 4).
+func TestMCPErrorKeepsTheContextsReason(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	expired, cancel2 := context.WithTimeout(context.Background(), -time.Second)
+	defer cancel2()
+	for _, c := range []struct {
+		ctx  context.Context
+		exit int
+	}{{cancelled, 130}, {expired, 6}, {context.Background(), 4}} {
+		if got := errs.ExitCode(mcpError(c.ctx, errors.New("connection reset"), "list its tools")); got != c.exit {
+			t.Errorf("exit %d, want %d", got, c.exit)
+		}
+	}
 }
