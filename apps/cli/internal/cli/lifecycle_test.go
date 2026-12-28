@@ -233,16 +233,29 @@ func TestUpStartsMigratesAndReportsStatus(t *testing.T) {
 		t.Fatalf("exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
 	statusDoc(t, r)
+	// PostGIS and Redis start first, then the migrations run, then every service starts
+	// (the gateway needs the migrated schema), each up waiting for health.
 	up := docker.called("up")
-	if len(up) != 1 || !slices.Contains(up[0], "--wait") || !slices.Contains(up[0], "--detach") {
+	if len(up) != 2 || !slices.Equal(up[0][len(up[0])-2:], []string{"postgres", "redis"}) || slices.Contains(up[1], "redis") {
 		t.Fatalf("up calls %v", up)
 	}
-	var order []string
-	for _, c := range docker.calls {
-		order = append(order, c[0])
+	for _, c := range up {
+		if !slices.Contains(c, "--wait") || !slices.Contains(c, "--detach") {
+			t.Fatalf("up call %v", c)
+		}
 	}
-	if i, j := slices.Index(order, "up"), slices.Index(order, "run"); i < 0 || j < i {
-		t.Fatalf("migrations must run after the services start: %v", order)
+	var ups []int
+	run := -1
+	for i, c := range docker.calls {
+		switch {
+		case c[0] == "up":
+			ups = append(ups, i)
+		case c[0] == "run" && slices.Contains(c, "migrate") && run < 0:
+			run = i
+		}
+	}
+	if run < 0 || ups[0] > run || ups[1] < run {
+		t.Fatalf("the migrations must run between starting the data services and the others: %v", docker.calls)
 	}
 	if run := docker.called("run")[0]; !slices.Contains(run, "migrate") || slices.Contains(run, "--no-deps") {
 		t.Fatalf("migrate call %v", run)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -73,7 +74,18 @@ func ConfigVars(dir string, cfg gen.Config) []EnvVar {
 		{"STARPATH_GATEWAY_IMAGE", gatewayImage},
 		{"STARPATH_MCP_IMAGE", mcpImage},
 	}
-	return vars
+	uid, gid := hostIDs()
+	return append(vars, EnvVar{"STARPATH_UID", uid}, EnvVar{"STARPATH_GID", gid})
+}
+
+// hostIDs are the current user's user and group IDs, which the gateway runs as so that it
+// can read the secrets/ files (mode 0600, owned by that user), as the pipeline's jobs do.
+// They are empty on Windows, where Compose then uses the image's own user.
+func hostIDs() (uid, gid string) {
+	if runtime.GOOS == "windows" || os.Getuid() < 0 || os.Getgid() < 0 {
+		return "", ""
+	}
+	return strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
 }
 
 var envKey = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=`)

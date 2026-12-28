@@ -1,4 +1,4 @@
-# Runbook: set up a local Starpath deployment (M1)
+# Runbook: set up a local Starpath deployment (M1, M2)
 
 From a fresh clone to a healthy deployment with the synthetic dataset imported (TESTING.md TC-000). `task smoke` runs the same commands automatically (TC-011). For problems, see [troubleshooting.md](troubleshooting.md).
 
@@ -25,16 +25,18 @@ task check
 
 `task check` runs lint, vet, the tests and the build of every Go module. Integration tests that need the development database are skipped unless `STARPATH_TEST_DATABASE_URL` is set (README, Local development).
 
-## 3. Build the CLI and the pipeline image
+## 3. Build the CLI and the images
 
 From the repository root:
 
 ```sh
 cd apps/cli && go build -o ../../bin/ ./cmd/starpath && cd ../..
 docker build -f apps/pipeline/Dockerfile -t ghcr.io/bankole2000/starpath-pipeline:dev .
+docker build -f apps/gateway/Dockerfile -t ghcr.io/bankole2000/starpath-gateway:dev .
+docker build -f apps/mcp/Dockerfile -t ghcr.io/bankole2000/starpath-mcp:dev .
 ```
 
-A CLI built this way reports version `dev` (`bin/starpath version`), and its deployments run the pipeline image tagged `dev`. Tagging the local build with that name means Compose uses it instead of pulling one. The PostGIS image (`starpath-postgis:dev`) is built by `starpath up` from the bundle.
+A CLI built this way reports version `dev` (`bin/starpath version`), and its deployments run the pipeline, gateway and mcp images tagged `dev`. Tagging the local build with that name means Compose uses it instead of pulling one. The PostGIS image (`starpath-postgis:dev`) is built by `starpath up` from the bundle.
 
 On Windows, the binary is `bin\starpath.exe`.
 
@@ -71,7 +73,7 @@ Every check should be `ok`: Docker, Compose v2, memory, free disk for the data f
 starpath up
 ```
 
-`up` starts PostGIS and Redis, waits for their health checks (bounded by `--timeout`, default `STARPATH_UP_TIMEOUT` = 10m) and applies the database migrations. Then it prints the status. The first run builds the PostGIS image, which takes a few minutes.
+`up` starts PostGIS and Redis, applies the database migrations, starts the gateway and the mcp service, and waits for their health checks (bounded by `--timeout`, default `STARPATH_UP_TIMEOUT` = 10m). Then it prints the status. Only the gateway publishes a port: `http://127.0.0.1:19480` (`network.bindAddress` and `gateway.port`). The first run builds the PostGIS image, which takes a few minutes.
 
 ## 7. Import the synthetic dataset
 
@@ -91,7 +93,9 @@ To import the region configured in `starpath.yaml` (`dataset.sourceUrl` and `che
 starpath status
 ```
 
-Every service is `healthy`: postgres, redis and the pipeline's own checks of PostGIS, Redis and the data folder. `status` exits 4 when anything is unhealthy. With `--json` it prints one `status.v1.json` document for scripts and agents.
+Every service is `healthy`: postgres, redis, the gateway, the mcp service and the pipeline's own checks of PostGIS, Redis and the data folder. `status` exits 4 when anything is unhealthy. With `--json` it prints one `status.v1.json` document for scripts and agents.
+
+Next: register applications and agents ([applications-and-agents.md](applications-and-agents.md)) and connect coding agents over MCP ([mcp-clients.md](mcp-clients.md)).
 
 ## Day-to-day commands
 
@@ -107,4 +111,9 @@ Pipeline log lines are kept in `logs/pipeline.log` in the deployment folder, eac
 
 ## Automated check
 
-From the repository root, `task smoke` builds the CLI and the pipeline image as in step 3. It then runs `init` (in a temporary folder), `doctor`, `up`, `data import --synthetic`, `status`, `down`, `up`, `data versions` and `down`, and deletes the test deployment's volumes at the end. Because it imports only the synthetic dataset, it lowers doctor's free-disk minimum to 1 GB unless `STARPATH_DOCTOR_MIN_DISK_GB` is set. CI runs it on every pull request that changes the CLI, the pipeline, `packages/` or `infra/`.
+From the repository root, `task smoke` builds the CLI and the images as in step 3. It then runs `init` (in a temporary folder), `doctor`, `up`, `data import --synthetic` and `status` (TC-011). Next it checks that only the gateway publishes a port (TC-029), and runs the commands of [applications-and-agents.md](applications-and-agents.md) and [mcp-clients.md](mcp-clients.md) (TC-020):
+- it creates two applications and an agent with credentials, each calling `/v1/whoami` and `/v1/health`;
+- it sends requests without a credential, with a wrong one, with one lacking a scope and with a revoked one;
+- it calls `get_health` over Streamable HTTP and over stdio through `starpath mcp serve`.
+
+Then it runs `down`, `up`, `data versions` and `down`, and deletes the test deployment's volumes at the end. It needs port 19480 free. Because it imports only the synthetic dataset, it lowers doctor's free-disk minimum to 1 GB unless `STARPATH_DOCTOR_MIN_DISK_GB` is set. CI runs it on every pull request that changes the CLI, the pipeline, the gateway, the mcp service, `packages/` or `infra/`.
