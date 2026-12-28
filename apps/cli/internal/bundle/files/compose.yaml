@@ -119,6 +119,9 @@ services:
   gateway:
     # STARPATH_GATEWAY_IMAGE is a whole image reference (starpath.yaml gateway.image).
     image: ${STARPATH_GATEWAY_IMAGE:-ghcr.io/bankole2000/starpath-gateway:${STARPATH_VERSION:?set by starpath init}}
+    # The host user who owns secrets/ (mode 0600), as the CLI runs the pipeline; the CLI
+    # writes the IDs on every `starpath up`. Default: the image's nonroot user.
+    user: "${STARPATH_UID:-65532}:${STARPATH_GID:-65532}"
     environment:
       # No secrets here: the gateway reads them from the *_FILE paths.
       STARPATH_LISTEN_ADDR: ":19480"

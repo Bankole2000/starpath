@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -154,5 +156,25 @@ func TestEnvValuesThatCantBeWrittenAreRefused(t *testing.T) {
 	}
 	if got := envLine("STARPATH_GATEWAY_PORT", "19480"); got != "STARPATH_GATEWAY_PORT=19480\n" {
 		t.Errorf("a plain value: %q", got)
+	}
+}
+
+// The gateway runs as the user who owns secrets/ (mode 0600): up writes that user's IDs,
+// except on Windows, where Compose uses the image's own user.
+func TestConfigVarsCarryTheHostUser(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(InitOptions{Dir: dir, Name: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, v := range ConfigVars(dir, loadConfig(t, dir).Config) {
+		got[v.Name] = v.Value
+	}
+	uid, gid := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
+	if runtime.GOOS == "windows" {
+		uid, gid = "", ""
+	}
+	if got["STARPATH_UID"] != uid || got["STARPATH_GID"] != gid {
+		t.Errorf("STARPATH_UID=%q STARPATH_GID=%q, want %q and %q", got["STARPATH_UID"], got["STARPATH_GID"], uid, gid)
 	}
 }
