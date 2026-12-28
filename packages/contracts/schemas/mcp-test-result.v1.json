@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/mcp-test-result.v1.json",
+  "title": "MCPTestResult",
+  "description": "Output of `starpath mcp test --json`: the CLI connected to the gateway's `/mcp` with the profile's credential, listed the tools and called `get_health`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "url", "protocolVersion", "server", "tools", "health"],
+  "properties": {
+    "profile": { "type": "string", "minLength": 1 },
+    "url": { "description": "The MCP endpoint.", "type": "string", "pattern": "^https?://" },
+    "protocolVersion": { "description": "The MCP protocol revision the session uses.", "type": "string", "minLength": 1 },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "tools": { "description": "Names of the tools listed to the credential.", "type": "array", "items": { "type": "string" } },
+    "health": { "description": "The structured result of `get_health`.", "$ref": "status.v1.json" }
+  }
+}

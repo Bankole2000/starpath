@@ -457,6 +457,9 @@ func TestAppsKeysAndAgentsThroughTheCLI(t *testing.T) {
 	if r := e.as(t, "ops", "", "apps", "list"); r.code != 0 || !strings.Contains(r.stdout, "acme") || !strings.Contains(r.stdout, "5/s") {
 		t.Errorf("apps list:\n%s", r.stdout)
 	}
+	if apps := jsonAs(t, contracts.SchemaApplicationList, e.as(t, "ops", "", "apps", "list", "--json")); len(apps["items"].([]any)) != 1 {
+		t.Errorf("apps list --json: %v", apps)
+	}
 	// TC-021: the next request that needs the removed capability is refused, though the
 	// credential's own scopes still list it; what is left still works.
 	if r := e.as(t, "acme", "", "agents", "register", "bot3", "--json"); r.code != 1 || !strings.Contains(r.stdout, "AUTH_FORBIDDEN") {
@@ -569,6 +572,8 @@ func TestIdentityCommandUsage(t *testing.T) {
 		{[]string{"apps", "keys", "revoke", "not-a-uuid", "--yes"}, 2},
 		{[]string{"apps", "keys", "create", "acme", "--expires-at", "soon"}, 2},
 		{[]string{"agents", "permissions", "ghost"}, 1},
+		{[]string{"apps", "list", "--limit", "-1"}, 2},
+		{[]string{"agents", "audit", "--limit", "-5"}, 2},
 	} {
 		if r := e.as(t, "ops", "", c.args...); r.code != c.code {
 			t.Errorf("%v: exit %d, want %d: %s %s", c.args, r.code, c.code, r.stdout, r.stderr)

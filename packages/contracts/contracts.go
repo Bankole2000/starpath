@@ -71,6 +71,12 @@ const (
 	// M2: CLI remote profiles (TASK-023).
 	SchemaProfile     = "profile.v1.json"
 	SchemaProfileList = "profile-list.v1.json"
+
+	// M2: CLI MCP commands (TASK-025).
+	SchemaMCPTool         = "mcp-tool.v1.json"
+	SchemaMCPToolList     = "mcp-tool-list.v1.json"
+	SchemaMCPClientConfig = "mcp-client-config.v1.json"
+	SchemaMCPTestResult   = "mcp-test-result.v1.json"
 )
 
 // OperatorOnlyScopes are held only by operators and never granted to an application or agent

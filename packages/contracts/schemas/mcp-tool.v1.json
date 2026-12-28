@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bankole2000/starpath/packages/contracts/schemas/mcp-tool.v1.json",
+  "title": "MCPToolInfo",
+  "description": "Output of `starpath mcp tools describe <tool> --json`, and each item of `mcp tools list`: one MCP tool as the server lists it to the profile's credential (mcp/tools.v1.json), with its schemas inlined.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "inputSchema"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "annotations": {
+      "description": "The MCP tool hints (readOnlyHint, destructiveHint, idempotentHint, openWorldHint).",
+      "type": "object"
+    },
+    "inputSchema": { "description": "JSON Schema of the tool's arguments.", "type": "object" },
+    "outputSchema": { "description": "JSON Schema of the tool's structured result.", "type": "object" }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "profile": "staging",
+  "stdio": { "command": "starpath", "args": ["mcp", "serve", "--profile", "staging"] },
+  "streamableHttp": { "url": "https://starpath.example.com/mcp", "headers": { "Authorization": "Bearer <agent credential>" } }
+}

@@ -1,0 +1,5 @@
+[
+  { "description": "a real credential in the header", "expectPaths": ["/streamableHttp/headers/Authorization"], "document": { "profile": "staging", "stdio": { "command": "starpath", "args": [] }, "streamableHttp": { "url": "https://x.example.com/mcp", "headers": { "Authorization": "Bearer sp_agt_abcdefgh_secret" } } } },
+  { "description": "not an http URL", "expectPaths": ["/streamableHttp/url"], "document": { "profile": "staging", "stdio": { "command": "starpath", "args": [] }, "streamableHttp": { "url": "ftp://x.example.com/mcp", "headers": { "Authorization": "Bearer <agent credential>" } } } },
+  { "description": "stdio missing", "expectPaths": [""], "document": { "profile": "staging", "streamableHttp": { "url": "https://x.example.com/mcp", "headers": { "Authorization": "Bearer <agent credential>" } } } }
+]

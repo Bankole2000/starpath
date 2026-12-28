@@ -6,6 +6,9 @@ Commands
   starpath agents list          List the agents you may see
   starpath agents permissions   Show an agent's scopes and approval policy, or change them
   starpath agents register      Register an agent for an application
+  starpath approvals approve    Approve a pending request; its operation runs exactly once
+  starpath approvals decline    Decline a pending request; its operation never runs
+  starpath approvals list       List approval requests, newest first
   starpath apps create          Create an application (operators)
   starpath apps keys create     Issue a credential for an application; its secret is printed once
   starpath apps keys list       List an application's credentials (never their secrets)
@@ -24,6 +27,11 @@ Commands
   starpath help                 Help about any command
   starpath init                 Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   starpath logs                 Show a service's structured logs (postgres, redis or pipeline)
+  starpath mcp config           Print MCP client configuration for stdio and Streamable HTTP
+  starpath mcp serve            Run a stdio MCP server that relays to the gateway's /mcp with the profile's credential
+  starpath mcp test             Connect to the gateway's /mcp with the profile's credential and call get_health
+  starpath mcp tools describe   Show an MCP tool's description, hints and input and output schemas
+  starpath mcp tools list       List the MCP tools the profile's credential may use
   starpath profile add          Add a profile; the credential is read from a prompt or from stdin, never from a flag
   starpath profile list         List the profiles and which one is current (no credentials)
   starpath profile remove       Remove a profile and its credential from the OS credential store

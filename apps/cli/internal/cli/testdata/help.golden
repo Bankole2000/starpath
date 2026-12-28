@@ -9,6 +9,7 @@ Usage:
 
 Available Commands:
   agents      Register agents, manage their permissions and read the audit trail
+  approvals   List approval requests and approve or decline them (operators)
   apps        Manage the applications that use Starpath, their permissions and their credentials
   completion  Print the shell completion script
   config      Work with starpath.yaml
@@ -19,6 +20,7 @@ Available Commands:
   help        Help about any command
   init        Create a deployment: starpath.yaml, the Compose bundle and generated secrets
   logs        Show a service's structured logs (postgres, redis or pipeline)
+  mcp         Connect MCP clients (coding agents) to Starpath
   profile     Manage the remote deployments the CLI talks to through their gateways
   status      Show each service's state, health, version and checks; exit 4 when anything is unhealthy
   up          Start the deployment, apply migrations and wait until every service is healthy
