@@ -37,6 +37,8 @@ type m2Gateway struct {
 	order      []string
 	revoked    map[string]int // credential ID → times the revocation ran
 	requests   []string       // "METHOD path" of every request
+	healthErr  *gen.ErrorBody // when set, get_health fails with this error body (isError)
+	healthSlow bool           // when set, get_health answers after 3s
 }
 
 const (
@@ -242,7 +244,22 @@ func (g *m2Gateway) mcpServer(who gen.Whoami) *mcp.Server {
 		s.AddTool(&mcp.Tool{Name: "get_health", Title: "Get deployment health", Description: "Each service's status.", InputSchema: object,
 			OutputSchema: map[string]any{"type": "object", "required": []any{"deployment", "healthy", "services"}},
 			Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}},
-			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			func(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				g.mu.Lock()
+				failure, slow := g.healthErr, g.healthSlow
+				g.mu.Unlock()
+				if slow { // past the CLI's --timeout; the stub can't rely on seeing it hang up
+					select {
+					case <-ctx.Done():
+					case <-time.After(3 * time.Second):
+					}
+					return structured(g.healthDoc()), nil
+				}
+				if failure != nil {
+					res := structured(failure)
+					res.IsError = true
+					return res, nil
+				}
 				return structured(g.healthDoc()), nil
 			})
 		s.AddResource(&mcp.Resource{URI: "starpath://status", Name: "status", MIMEType: "application/json"},
@@ -464,6 +481,37 @@ func TestMCPTest(t *testing.T) {
 	if r := e.as(t, "bad", "", "mcp", "test", "--json"); r.code != 1 || !strings.Contains(r.stdout, "AUTH_UNAUTHENTICATED") {
 		t.Errorf("bad: exit %d %s", r.code, r.stdout)
 	}
+
+	// A failed get_health is the error in its body, hint and details included; a code this
+	// CLI doesn't know is INTERNAL with the server's code in the details, not a crash.
+	e.gw.mu.Lock()
+	e.gw.healthErr = &gen.ErrorBody{Error: gen.ErrorDetail{Code: string(gen.ErrDependencyUnavailable), Message: "Redis is down.",
+		Hint: ptr("Start redis."), Details: gen.ErrorBodyErrorDetails{"service": "redis"}}}
+	e.gw.mu.Unlock()
+	r := e.as(t, "agent", "", "mcp", "test", "--json")
+	body := validProfileDoc(t, contracts.SchemaError, r)["error"].(map[string]any)
+	if r.code != 4 || body["code"] != "DEPENDENCY_UNAVAILABLE" || body["hint"] != "Start redis." || body["details"].(map[string]any)["service"] != "redis" {
+		t.Errorf("failed get_health: exit %d %v", r.code, body)
+	}
+	e.gw.mu.Lock()
+	e.gw.healthErr = &gen.ErrorBody{Error: gen.ErrorDetail{Code: "SOMETHING_NEW", Message: "A newer error."}}
+	e.gw.mu.Unlock()
+	r = e.as(t, "agent", "", "mcp", "test", "--json")
+	body = validProfileDoc(t, contracts.SchemaError, r)["error"].(map[string]any)
+	if r.code != 1 || body["code"] != "INTERNAL" || body["details"].(map[string]any)["gatewayCode"] != "SOMETHING_NEW" {
+		t.Errorf("unknown code: exit %d %v", r.code, body)
+	}
+
+	// Running out of time during a call is TIMEOUT (exit 6), not DEPENDENCY_UNAVAILABLE.
+	e.gw.mu.Lock()
+	e.gw.healthErr, e.gw.healthSlow = nil, true
+	e.gw.mu.Unlock()
+	for _, args := range [][]string{{"mcp", "test", "--json", "--timeout", "1s"}} {
+		if r := e.as(t, "agent", "", args...); r.code != 6 || !strings.Contains(r.stdout, "TIMEOUT") {
+			t.Errorf("%v: exit %d %s", args, r.code, r.stdout)
+		}
+	}
+
 	e.gw.Close() // an unreachable gateway is exit 4
 	if r := e.as(t, "agent", "", "mcp", "test", "--json"); r.code != 4 {
 		t.Errorf("unreachable: exit %d %s", r.code, r.stdout)

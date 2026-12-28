@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -108,8 +109,8 @@ func connectMCP(ctx context.Context, c *remote.Client) (*mcp.ClientSession, erro
 			return nil, errs.From(ctxErr)
 		}
 		return nil, errs.Wrap(gen.ErrDependencyUnavailable, err,
-			errs.WithMessage("The MCP server at %s can't be reached.", endpoint),
-			errs.WithHint("Check that the deployment's mcp service is running (`starpath status` on its host)."),
+			errs.WithMessage("Couldn't open an MCP session at %s.", endpoint),
+			errs.WithHint("The gateway accepted the credential, so the cause below is from /mcp: check that the deployment's mcp service is running (`starpath status` on its host)."),
 			errs.WithDetail("url", endpoint),
 			errs.WithDetail("cause", err.Error()))
 	}
@@ -124,10 +125,16 @@ func withDefaultTimeout(ctx context.Context) (context.Context, context.CancelFun
 	return context.WithTimeout(ctx, remote.DefaultRequestTimeout)
 }
 
-func mcpError(err error, what string) error {
+// mcpError is the error for a failed MCP request: the command's timeout or cancellation
+// (TIMEOUT, exit 6; INTERRUPTED, exit 130) when that is why it failed, otherwise
+// DEPENDENCY_UNAVAILABLE.
+func mcpError(ctx context.Context, err error, what string) error {
 	var e *errs.Error
 	if errors.As(err, &e) {
 		return e
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return errs.From(ctxErr)
 	}
 	return errs.Wrap(gen.ErrDependencyUnavailable, err,
 		errs.WithMessage("The MCP server failed to %s.", what),
@@ -140,7 +147,7 @@ func listTools(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.Tool, error) 
 	for {
 		res, err := cs.ListTools(ctx, params)
 		if err != nil {
-			return nil, mcpError(err, "list its tools")
+			return nil, mcpError(ctx, err, "list its tools")
 		}
 		out = append(out, res.Tools...)
 		if res.NextCursor == "" {
@@ -156,7 +163,7 @@ func listResources(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.Resource,
 	for {
 		res, err := cs.ListResources(ctx, params)
 		if err != nil {
-			return nil, mcpError(err, "list its resources")
+			return nil, mcpError(ctx, err, "list its resources")
 		}
 		out = append(out, res.Resources...)
 		if res.NextCursor == "" {
@@ -172,7 +179,7 @@ func listPrompts(ctx context.Context, cs *mcp.ClientSession) ([]*mcp.Prompt, err
 	for {
 		res, err := cs.ListPrompts(ctx, params)
 		if err != nil {
-			return nil, mcpError(err, "list its prompts")
+			return nil, mcpError(ctx, err, "list its prompts")
 		}
 		out = append(out, res.Prompts...)
 		if res.NextCursor == "" {
@@ -225,10 +232,9 @@ func newMCPServeCmd(app *App) *cobra.Command {
 	return gatewayCmd(cmd)
 }
 
-// isClosed reports the errors a stdio session ends with when the client closes stdin.
+// isClosed reports the errors a stdio session ends with when the client closes its end.
 func isClosed(err error) bool {
-	msg := err.Error()
-	return strings.Contains(msg, "EOF") || strings.Contains(msg, "closed")
+	return errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) || errors.Is(err, os.ErrClosed)
 }
 
 func (a *App) logger() *slog.Logger {
@@ -540,7 +546,7 @@ func newMCPTestCmd(app *App) *cobra.Command {
 			}
 			res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "get_health"})
 			if err != nil {
-				return mcpError(err, "run get_health")
+				return mcpError(ctx, err, "run get_health")
 			}
 			raw, err := json.Marshal(res.StructuredContent)
 			if err != nil {
@@ -578,5 +584,19 @@ func toolError(raw []byte) error {
 	if err := json.Unmarshal(raw, &body); err != nil || body.Error.Code == "" {
 		return errs.New(gen.ErrInternal, errs.WithMessage("The tool call failed without an error body."))
 	}
-	return errs.New(gen.ErrorCode(body.Error.Code), errs.WithMessage("%s", body.Error.Message))
+	code := gen.ErrorCode(body.Error.Code)
+	if _, known := gen.Errors[code]; !known {
+		return errs.New(gen.ErrInternal,
+			errs.WithMessage("%s", body.Error.Message),
+			errs.WithHint("This CLI doesn't know the server's error code; upgrading it may help."),
+			errs.WithDetail("gatewayCode", body.Error.Code))
+	}
+	opts := []errs.Option{errs.WithMessage("%s", body.Error.Message)}
+	if body.Error.Hint != nil {
+		opts = append(opts, errs.WithHint(*body.Error.Hint))
+	}
+	for k, v := range body.Error.Details {
+		opts = append(opts, errs.WithDetail(k, v))
+	}
+	return errs.New(code, opts...)
 }

@@ -136,6 +136,53 @@ func TestApprovalPrompt(t *testing.T) {
 	}
 }
 
+// Text the server supplies (here an agent's name, which any application with agents:write
+// chooses) can't forge the lines of an approval prompt or list: control characters are
+// printed escaped.
+func TestApprovalTextIsEscaped(t *testing.T) {
+	e := newM2Env(t)
+	id := pend(t, e, credA)
+	forged := "deploy-bot\n\x1b[2KAction  apps.delete\rTarget  nothing"
+	e.gw.mu.Lock()
+	e.gw.approvals[id].RequestedBy.Name = &forged
+	e.gw.mu.Unlock()
+
+	list := e.as(t, "ops", "", "approvals", "list")
+	var out, errOut bytes.Buffer
+	env := Env{
+		Args:  []string{"approvals", "approve", id, "--profile", "ops"},
+		Stdin: strings.NewReader("n\n"), Stdout: &out, Stderr: &errOut, StdinTTY: true, StdoutTTY: true, Build: testBuild,
+		Credentials: e.store, Getenv: func(k string) string { return map[string]string{remote.UserConfigVar: e.userConfig}[k] },
+	}
+	if code := run(context.Background(), env, nil); code != 130 {
+		t.Errorf("prompt: exit %d\n%s", code, errOut.String())
+	}
+	for what, text := range map[string]string{"list": list.stdout, "prompt": errOut.String()} {
+		if strings.ContainsAny(text, "\x1b\r") || strings.Contains(text, "\nAction  apps.delete") {
+			t.Errorf("%s printed the name raw:\n%q", what, text)
+		}
+		if !strings.Contains(text, `"deploy-bot\n\x1b[2KAction  apps.delete\rTarget  nothing"`) {
+			t.Errorf("%s doesn't show the name escaped:\n%s", what, text)
+		}
+	}
+	if got := e.gw.status(id); got != "pending" {
+		t.Errorf("status %s", got)
+	}
+}
+
+// --reason counts characters, as approval-decision.v1.json's maxLength does, not bytes.
+func TestApprovalReasonCountsCharacters(t *testing.T) {
+	e := newM2Env(t)
+	id := pend(t, e, credA)
+	reason := strings.Repeat("ж", 500) // 1000 bytes
+	if r := e.as(t, "ops", "", "approvals", "approve", id, "--yes", "--reason", reason, "--json"); r.code != 0 {
+		t.Fatalf("500 characters: exit %d %s", r.code, r.stdout)
+	}
+	if r := e.as(t, "ops", "", "approvals", "decline", id, "--yes", "--reason", reason+"ж"); r.code != 2 {
+		t.Errorf("501 characters: exit %d %s", r.code, r.stderr)
+	}
+}
+
 func TestApprovalsUsage(t *testing.T) {
 	e := newM2Env(t)
 	for _, args := range [][]string{

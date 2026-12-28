@@ -710,10 +710,10 @@ func agentHuman(a gen.Agent, verb string) func(io.Writer) error {
 		needs := needsApproval(a.ApprovalPolicy)
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		if verb != "" {
-			_, _ = fmt.Fprintf(tw, "%s agent %s.\n", verb, a.Name)
+			_, _ = fmt.Fprintf(tw, "%s agent %s.\n", verb, display(a.Name))
 		}
 		_, _ = fmt.Fprintf(tw, "ID\t%s\nName\t%s\nOwner\t%s\nScopes\t%s\nNeeds approval\t%s\nCreated\t%s\n",
-			a.ID, a.Name, owner, joinScopes(a.Scopes), needs, a.CreatedAt.Format(time.RFC3339))
+			a.ID, display(a.Name), owner, joinScopes(a.Scopes), needs, a.CreatedAt.Format(time.RFC3339))
 		return tw.Flush()
 	}
 }
@@ -746,7 +746,7 @@ func newAgentsListCmd(app *App) *cobra.Command {
 					if a.OwnerApplicationID != nil {
 						owner = *a.OwnerApplicationID
 					}
-					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", a.Name, a.ID, owner, joinScopes(a.Scopes), needsApproval(a.ApprovalPolicy))
+					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", display(a.Name), a.ID, owner, joinScopes(a.Scopes), needsApproval(a.ApprovalPolicy))
 				}
 				if err := tw.Flush(); err != nil {
 					return err

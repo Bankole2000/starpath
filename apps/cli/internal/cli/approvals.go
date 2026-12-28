@@ -7,9 +7,12 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -74,7 +77,7 @@ func newApprovalsListCmd(app *App) *cobra.Command {
 				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 				_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tACTION\tTARGET\tREQUESTED BY\tCREATED\tEXPIRES")
 				for _, r := range out.Items {
-					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Status, r.Action, r.Target, principalText(r.RequestedBy),
+					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, display(string(r.Status)), display(r.Action), display(r.Target), principalText(r.RequestedBy),
 						r.CreatedAt.Format(time.RFC3339), r.ExpiresAt.Format(time.RFC3339))
 				}
 				if err := tw.Flush(); err != nil {
@@ -91,9 +94,22 @@ func newApprovalsListCmd(app *App) *cobra.Command {
 
 func principalText(p gen.PrincipalRef) string {
 	if p.Name != nil && *p.Name != "" {
-		return fmt.Sprintf("%s %s (%s)", p.PrincipalType, *p.Name, p.PrincipalID)
+		return fmt.Sprintf("%s %s (%s)", p.PrincipalType, display(*p.Name), p.PrincipalID)
 	}
 	return fmt.Sprintf("%s %s", p.PrincipalType, p.PrincipalID)
+}
+
+// display makes server-supplied text safe to print to a terminal: text with a control
+// character or any other non-printable rune (a newline, an ANSI escape) is printed quoted
+// and escaped, so it can't forge or overwrite the lines around it, such as an approval
+// prompt's Action and Target. JSON output needs none of this: encoding/json escapes them.
+func display(s string) string {
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return strconv.Quote(s)
+		}
+	}
+	return s
 }
 
 // newApprovalDecideCmd is `approvals approve` or `approvals decline`.
@@ -118,7 +134,7 @@ func newApprovalDecideCmd(app *App, verb string) *cobra.Command {
 				return errs.New(gen.ErrUsageInvalid, errs.WithMessage("%q is not an approval ID.", id),
 					errs.WithHint("Approval IDs are apr_ and 16 hexadecimal digits; `starpath approvals list` shows them."))
 			}
-			if len(reason) > 500 {
+			if utf8.RuneCountInString(reason) > 500 {
 				return errs.New(gen.ErrUsageInvalid, errs.WithMessage("--reason is at most 500 characters."))
 			}
 			if !yes && !app.Globals.DryRun && !app.CanPrompt() {
@@ -140,7 +156,7 @@ func newApprovalDecideCmd(app *App, verb string) *cobra.Command {
 			}
 			if !yes {
 				_ = approvalHuman(req, "")(app.Env.Stderr)
-				if !app.confirmYes(fmt.Sprintf("%s %s on %s? %s [y/N] ", map[string]string{"approve": "Approve", "decline": "Decline"}[verb], req.Action, req.Target, effect)) {
+				if !app.confirmYes(fmt.Sprintf("%s %s on %s? %s [y/N] ", map[string]string{"approve": "Approve", "decline": "Decline"}[verb], display(req.Action), display(req.Target), effect)) {
 					return errs.New(gen.ErrInterrupted, errs.WithMessage("Cancelled: the request was not %sd.", verb))
 				}
 			}
@@ -170,12 +186,12 @@ func approvalHuman(r gen.ApprovalRequest, verb string) func(io.Writer) error {
 			_, _ = fmt.Fprintf(tw, "%s approval request %s.\n", verb, r.ID)
 		}
 		_, _ = fmt.Fprintf(tw, "ID\t%s\nStatus\t%s\nAction\t%s\nTarget\t%s\nRequested by\t%s\nCreated\t%s\nExpires\t%s\n",
-			r.ID, r.Status, r.Action, r.Target, principalText(r.RequestedBy), r.CreatedAt.Format(time.RFC3339), r.ExpiresAt.Format(time.RFC3339))
+			r.ID, display(string(r.Status)), display(r.Action), display(r.Target), principalText(r.RequestedBy), r.CreatedAt.Format(time.RFC3339), r.ExpiresAt.Format(time.RFC3339))
 		if r.DecidedBy != nil {
 			_, _ = fmt.Fprintf(tw, "Decided by\t%s\n", principalText(*r.DecidedBy))
 		}
 		if r.Reason != nil {
-			_, _ = fmt.Fprintf(tw, "Reason\t%s\n", *r.Reason)
+			_, _ = fmt.Fprintf(tw, "Reason\t%s\n", display(*r.Reason))
 		}
 		if err := tw.Flush(); err != nil {
 			return err
