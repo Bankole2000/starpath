@@ -335,11 +335,11 @@ jobs:
         run: docker compose -f docker-compose.yml config --quiet
 
   # The starpath command against real Docker (TC-003..TC-006): init, up, status, logs, down
-  # with the pipeline image built from this commit. Linux only (TESTING.md, Docker-dependent
-  # tests run on Linux).
+  # with the pipeline, gateway and mcp images built from this commit (`up` starts the gateway
+  # and mcp too). Linux only (TESTING.md, Docker-dependent tests run on Linux).
   e2e:
     needs: changes
-    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.gateway == 'true' || needs.changes.outputs.mcp == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -348,20 +348,25 @@ jobs:
         with:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
-      - name: Build the pipeline image
-        run: docker build -f apps/pipeline/Dockerfile -t starpath-pipeline:e2e .
+      - name: Build the pipeline, gateway and mcp images
+        run: |
+          docker build -f apps/pipeline/Dockerfile -t starpath-pipeline:e2e .
+          docker build -f apps/gateway/Dockerfile -t starpath-gateway:e2e .
+          docker build -f apps/mcp/Dockerfile -t starpath-mcp:e2e .
       - name: Deployment lifecycle
         working-directory: apps/cli
         env:
           STARPATH_E2E: '1'
           STARPATH_E2E_PIPELINE_IMAGE: starpath-pipeline:e2e
+          STARPATH_E2E_GATEWAY_IMAGE: starpath-gateway:e2e
+          STARPATH_E2E_MCP_IMAGE: starpath-mcp:e2e
         run: go test -count=1 -v -timeout 25m ./internal/e2e/
 
-  # TC-011: `task smoke` with no AI provider configured (no such secret or variable exists)
-  # and no network beyond Docker's image pulls and Go's module downloads for the build.
+  # TC-011, TC-020, TC-029: `task smoke` with no AI provider configured (no such secret or
+  # variable exists) and no network beyond Docker's image pulls and Go's module downloads.
   smoke:
     needs: changes
-    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.gateway == 'true' || needs.changes.outputs.mcp == 'true' || needs.changes.outputs.infra == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

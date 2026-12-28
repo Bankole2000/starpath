@@ -1,9 +1,10 @@
-// Package smoke is the M1 smoke suite (TC-011, and TC-000's commands): it runs the built
+// Package smoke is the smoke suite: M1's (TC-011, and TC-000's commands) runs the built
 // starpath binary, as an operator would, through init, doctor, up, data import --synthetic,
-// status, down, up, data versions and down against real Docker. Run it with `task smoke`,
-// which builds the binary and the pipeline image first; it is skipped unless
-// STARPATH_SMOKE_BIN names the binary. No step needs an AI provider or network access
-// beyond Docker's image pulls.
+// status, down, up, data versions and down against real Docker; M2's (TC-020, TC-029, in
+// m2_test.go) runs between status and down, against the started gateway and mcp service.
+// Run it with `task smoke`, which builds the binary and the pipeline, gateway and mcp images
+// first; it is skipped unless STARPATH_SMOKE_BIN names the binary. No step needs an AI
+// provider or network access beyond Docker's image pulls.
 package smoke
 
 import (
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -116,7 +118,15 @@ func TestSmoke(t *testing.T) {
 		t.Fatalf("data import: the synthetic dataset did not validate: %v", version)
 	}
 
-	healthy(t, "status", ok(t, contracts.SchemaStatus, starpath(t, bin, dir, "status", "--json", "--non-interactive")))
+	status := ok(t, contracts.SchemaStatus, starpath(t, bin, dir, "status", "--json", "--non-interactive"))
+	healthy(t, "status", status)
+	for _, want := range []string{"postgres", "redis", "gateway", "mcp", "pipeline"} {
+		if !slices.ContainsFunc(status["services"].([]any), func(s any) bool { return s.(map[string]any)["name"] == want }) {
+			t.Fatalf("status: no %s service: %v", want, status)
+		}
+	}
+
+	m2(t, bin, dir, name)
 
 	ok(t, contracts.SchemaDownResult, starpath(t, bin, dir, "down", "--json", "--non-interactive"))
 	healthy(t, "second up", ok(t, contracts.SchemaStatus, starpath(t, bin, dir, "up", "--json", "--non-interactive")))

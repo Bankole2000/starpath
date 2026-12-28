@@ -4,6 +4,7 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 
 ## [Unreleased]
 ### Added
+- The deployment bundle runs the gateway and the mcp service (TASK-026): `starpath up` starts them, `status` and `logs` include them, and the gateway is the only published port (`127.0.0.1:19480` by default). `up` now starts PostGIS and Redis, applies the migrations, and only then starts the gateway and mcp, which need the migrated schema. A CLI built from source needs the `dev` gateway and mcp images too (docs/runbooks/setup.md, step 3).
 - Approvals and MCP commands (TASK-025), through the same gateway:
   - `starpath approvals list [--status pending|approved|declined|expired|failed]`, `approvals approve <id>` and `approvals decline <id>` (`--reason`). Deciding shows the request and its preview and asks for confirmation (`--yes` in scripts); `--dry-run` shows it and decides nothing. An approved request runs once; deciding it again is `APPROVAL_ALREADY_DECIDED`. Only operators decide.
   - `starpath mcp serve`: a stdio MCP server for local clients (coding agents) that relays to the gateway's `/mcp` with the profile's credential, offering the tools, resources and prompts the credential's scopes allow.

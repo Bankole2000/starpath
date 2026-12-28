@@ -1,7 +1,10 @@
 // Package e2e runs the starpath command against real Docker: init, up, data import, status,
-// logs, down (TC-003..TC-007, TC-010). It needs Docker with Compose and a pipeline image, so it runs only with
-// STARPATH_E2E=1 (CI's e2e job): STARPATH_E2E_PIPELINE_IMAGE names the image as
-// repository:tag, e.g. starpath-pipeline:e2e.
+// logs, down (TC-003..TC-007, TC-010). It needs Docker with Compose and the pipeline, gateway
+// and mcp images, so it runs only with STARPATH_E2E=1 (CI's e2e job):
+// STARPATH_E2E_PIPELINE_IMAGE names the pipeline image as repository:tag, e.g.
+// starpath-pipeline:e2e, and STARPATH_E2E_GATEWAY_IMAGE and STARPATH_E2E_MCP_IMAGE the
+// others as whole references (by default, the pipeline's repository with -gateway or -mcp in
+// place of -pipeline, and its tag).
 package e2e
 
 import (
@@ -97,6 +100,15 @@ func TestDeploymentLifecycle(t *testing.T) {
 	// (which also tags the locally built PostGIS image).
 	t.Setenv("STARPATH_PIPELINE_IMAGE", repo)
 	t.Setenv("STARPATH_VERSION", tag)
+	// `up` starts the gateway and mcp too; the process environment wins over the
+	// deployment's own settings in Compose.
+	for v, service := range map[string]string{"STARPATH_GATEWAY_IMAGE": "gateway", "STARPATH_MCP_IMAGE": "mcp"} {
+		ref := os.Getenv("STARPATH_E2E_" + strings.TrimPrefix(v, "STARPATH_"))
+		if ref == "" {
+			ref = strings.Replace(repo, "pipeline", service, 1) + ":" + tag
+		}
+		t.Setenv(v, ref)
+	}
 
 	dir := t.TempDir()
 	suffix := make([]byte, 3)

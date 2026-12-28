@@ -124,15 +124,15 @@ func (p *Project) Services(ctx context.Context) ([]string, error) {
 
 // Up starts the services in the background; with wait, until their health checks pass
 // (Compose's own --wait). timeout 0 means no limit beyond ctx.
-func (p *Project) Up(ctx context.Context, wait bool, timeout time.Duration) error {
+func (p *Project) Up(ctx context.Context, wait bool, timeout time.Duration, services ...string) error {
 	args := []string{"up", "--detach"}
 	if wait {
 		args = append(args, "--wait")
 		if timeout > 0 {
-			args = append(args, "--wait-timeout", strconv.Itoa(int(timeout.Seconds())))
+			args = append(args, "--wait-timeout", strconv.Itoa(max(1, int(timeout.Seconds()))))
 		}
 	}
-	return p.run(ctx, io.Discard, args...)
+	return p.run(ctx, io.Discard, append(args, services...)...)
 }
 
 // Down stops and removes the containers, and the named volumes too with volumes.

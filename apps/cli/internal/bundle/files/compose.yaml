@@ -20,10 +20,8 @@
 # `docker compose run --rm pipeline <command> --json`, per the M1 wave contract in
 # docs/ROADMAP.md; it is not a long-running container, so `up` doesn't start it).
 #
-# M2 services: gateway and mcp (M2 wave contract in docs/ROADMAP.md). Until their images
-# and the CLI's operator token exist (TASK-019, TASK-022, TASK-023), they sit in the
-# `gateway` profile, so `starpath up` doesn't start them yet; `COMPOSE_PROFILES=gateway`
-# does. The M2 smoke suite (TASK-026) removes the profile.
+# M2 services: gateway and mcp (M2 wave contract in docs/ROADMAP.md), long-running like
+# postgres and redis, so `starpath up` starts them and waits for their health.
 # Image contract for both: the binary is /usr/local/bin/<service> in a distroless image,
 # and `<service> healthcheck` exits 0 when its own /healthz answers 200.
 name: ${COMPOSE_PROJECT_NAME:?set by starpath init}
@@ -121,7 +119,6 @@ services:
   gateway:
     # STARPATH_GATEWAY_IMAGE is a whole image reference (starpath.yaml gateway.image).
     image: ${STARPATH_GATEWAY_IMAGE:-ghcr.io/bankole2000/starpath-gateway:${STARPATH_VERSION:?set by starpath init}}
-    profiles: ["gateway"]   # until TASK-026; see the header
     environment:
       # No secrets here: the gateway reads them from the *_FILE paths.
       STARPATH_LISTEN_ADDR: ":19480"
@@ -174,7 +171,6 @@ services:
   mcp:
     # STARPATH_MCP_IMAGE is a whole image reference (starpath.yaml mcp.image).
     image: ${STARPATH_MCP_IMAGE:-ghcr.io/bankole2000/starpath-mcp:${STARPATH_VERSION:?set by starpath init}}
-    profiles: ["gateway"]   # until TASK-026; see the header
     # No secrets and no published port: it calls the gateway with each caller's own credential.
     environment:
       STARPATH_LISTEN_ADDR: ":19481"

@@ -85,15 +85,20 @@ git clone https://github.com/Bankole2000/starpath.git && cd starpath
 task check                                              # every Go check CI runs
 cd apps/cli && go build -o ../../bin/ ./cmd/starpath && cd ../..
 docker build -f apps/pipeline/Dockerfile -t ghcr.io/bankole2000/starpath-pipeline:dev .
+docker build -f apps/gateway/Dockerfile -t ghcr.io/bankole2000/starpath-gateway:dev .
+docker build -f apps/mcp/Dockerfile -t ghcr.io/bankole2000/starpath-mcp:dev .
 bin/starpath init --dir ../starpath-local --name local
 cd ../starpath-local
 ../starpath/bin/starpath doctor
-../starpath/bin/starpath up
+../starpath/bin/starpath up                             # the gateway answers on http://127.0.0.1:19480
 ../starpath/bin/starpath data import --synthetic
 ../starpath/bin/starpath status                         # every service healthy
+../starpath/bin/starpath apps create my-app --capability health:read
+../starpath/bin/starpath apps keys create my-app        # prints the application's credential once
+../starpath/bin/starpath mcp config                     # how coding agents connect over MCP
 ```
 
-`task smoke` runs the same steps automatically in a temporary folder (TC-011).
+`task smoke` runs the same steps automatically in a temporary folder, and also checks agents, revoked and wrong credentials, and MCP over stdio and HTTP (TC-011, TC-020, TC-029). Applications, agents and credentials: [docs/runbooks/applications-and-agents.md](docs/runbooks/applications-and-agents.md). Coding agents over MCP: [docs/runbooks/mcp-clients.md](docs/runbooks/mcp-clients.md). Approvals: [docs/runbooks/troubleshooting.md](docs/runbooks/troubleshooting.md#approvals).
 
 ## Local development
 - Prerequisites:

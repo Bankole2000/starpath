@@ -86,6 +86,9 @@ func newRequestID() string {
 
 // ---------- up ----------
 
+// dataServices are the services `up` starts before the migrations; the others need them.
+var dataServices = []string{"postgres", "redis"}
+
 func newUpCmd(app *App) *cobra.Command {
 	wait := true
 	cmd := &cobra.Command{
@@ -93,7 +96,8 @@ func newUpCmd(app *App) *cobra.Command {
 		Short: "Start the deployment, apply migrations and wait until every service is healthy",
 		Long: "Bring the deployment's " + deploy.EnvFile + " up to date with " + deploy.ConfigFile + " (its other settings are kept),\n" +
 			"start PostGIS and Redis with Docker Compose, apply database migrations with the pipeline,\n" +
-			"and wait until every health check passes. Prints the deployment's status.\n" +
+			"then start the gateway and the mcp service, and wait until every health check passes.\n" +
+			"Prints the deployment's status.\n" +
 			"With --wait (the default) it stops at the first service that doesn't become healthy and shows\n" +
 			"its last log lines. --timeout bounds the wait (default " + UpTimeoutVar + " or " + DefaultUpTimeout.String() + ").",
 		Args: noArgs,
@@ -137,8 +141,11 @@ func (a *App) up(ctx context.Context, wait bool) error {
 	if a.Globals.Verbose {
 		d.project.Progress = a.Env.Stderr
 	}
+	// The database and Redis first: the gateway needs the migrated schema when it starts
+	// (its bootstrap operator credential), so the other services start after the migrations.
+	start := time.Now()
 	a.Out.Infof("Starting deployment %q…", d.name)
-	if err := d.project.Up(ctx, wait, timeout); err != nil {
+	if err := d.project.Up(ctx, wait, timeout, dataServices...); err != nil {
 		return a.upFailed(ctx, d, err)
 	}
 	a.Out.Infof("Applying database migrations…")
@@ -152,6 +159,10 @@ func (a *App) up(ctx context.Context, wait bool) error {
 	var migrated gen.MigrationResult
 	if err := json.Unmarshal(job.Stdout, &migrated); err == nil {
 		a.Out.Infof("Schema version %d (%d migrations applied).", migrated.Version, len(migrated.Applied))
+	}
+	a.Out.Infof("Starting the gateway and the mcp service…")
+	if err := d.project.Up(ctx, wait, max(time.Second, timeout-time.Since(start))); err != nil {
+		return a.upFailed(ctx, d, err)
 	}
 	status, err := a.collectStatus(ctx, d)
 	if err != nil {
