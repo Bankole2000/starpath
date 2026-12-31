@@ -117,7 +117,7 @@ jobs:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
       - if: steps.mod.outputs.exists == 'true'
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: apps/cli
@@ -173,7 +173,7 @@ jobs:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
       - if: steps.mod.outputs.exists == 'true'
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: apps/pipeline
@@ -220,7 +220,7 @@ jobs:
         with:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: apps/gateway
@@ -247,7 +247,7 @@ jobs:
         with:
           go-version-file: go.work
           cache-dependency-path: '**/go.sum'
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: apps/mcp
