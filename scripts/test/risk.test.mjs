@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { globToRegExp, classify, breakingOpenApiChanges, independentReview } from '../lib/risk.mjs';
+import { globToRegExp, classify, breakingOpenApiChanges, independentReview, expressActive, expressBlockers, expressTally } from '../lib/risk.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../../.github/risk-rules.json', import.meta.url), 'utf8'));
 
@@ -89,4 +89,38 @@ test('breaking OpenAPI changes', () => {
   ]);
   assert.deepEqual(breakingOpenApiChanges(null, base), []);
   assert.deepEqual(breakingOpenApiChanges(base, null), ['contract file removed']);
+});
+
+test('expressActive: on only for its milestone, until the end of its expiry day (UTC)', () => {
+  const r = { express: { milestone: 'M3 - Routing engine', expires: '2027-02-01' } };
+  const at = (d) => new Date(d);
+  assert.equal(expressActive(r, 'M3 - Routing engine', at('2027-02-01T23:00:00Z')).on, true);
+  assert.equal(expressActive(r, 'M3 - Routing engine', at('2027-02-02T00:00:01Z')).on, false);
+  assert.equal(expressActive(r, 'M4 - Maps and visual tiles', at('2027-01-10T00:00:00Z')).on, false);
+  assert.equal(expressActive(r, null, at('2027-01-10T00:00:00Z')).on, false);
+  assert.equal(expressActive({ express: { milestone: '', expires: '2999-01-01' } }, '').on, false);
+  assert.equal(expressActive({ express: { milestone: 'M3 - Routing engine', expires: 'soon' } }, 'M3 - Routing engine').on, false);
+  assert.equal(expressActive(rules, 'M3 - Routing engine').on, false, 'the committed rules ship with the express lane off');
+});
+
+test('expressBlockers: what the express lane never downgrades', () => {
+  assert.deepEqual(expressBlockers(['infra/main.tf', 'docs/TESTING.md', 'apps/cli/AGENTS.md', 'apps/cli/x.go'], [], rules), []);
+  for (const f of ['.github/risk-rules.json', 'scripts/lib/risk.mjs', '.claude/hooks/guard.mjs', 'AGENTS.md', 'CLAUDE.md', 'docs/GITHUB.md', 'apps/api/src/secrets.rs']) {
+    assert.equal(expressBlockers([f], [], rules).length, 1, f);
+  }
+  assert.equal(expressBlockers(['infra/main.tf'], ['review:privacy'], rules).length, 1);
+  assert.equal(expressBlockers([], [], rules, { breakingContracts: ['x: path removed'] }).length, 1);
+  const m = 'apps/api/migrations/2_x.sql';
+  assert.equal(expressBlockers([m], [], rules, { migrations: [{ file: m, status: 'modified' }] }).length, 1);
+  assert.equal(expressBlockers([m], [], rules, { migrations: [{ file: m, status: 'added', sql: 'CREATE TABLE y (id int);' }] }).length, 0);
+});
+
+test('expressTally: each reviewer\'s latest verdict; approvals only when independent', () => {
+  const pr = '<!-- agent:author worker-1 -->';
+  const v = (verdict, name, scope = true) => ({ body: `Verdict: ${verdict}\n${scope ? '\nScope and risk\nfine\n' : ''}\n<!-- agent:reviewer ${name} -->` });
+  const t = expressTally(pr, [v('Request changes', 'r1'), v('Approve', 'r1'), v('Approve', 'r2', false), v('Approve', 'worker-1'), v('Comment only', 'r3'), { body: 'Verdict: Approve' }]);
+  assert.deepEqual(t.approvers, ['r1']);
+  assert.deepEqual(t.changes, []);
+  assert.equal(t.notes.length, 2);
+  assert.deepEqual(expressTally(pr, [v('Approve', 'r1'), v('Request changes', 'r1')]).changes, ['r1']);
 });

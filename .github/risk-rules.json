@@ -1,5 +1,5 @@
 {
-  "$comment": "Read by the risk-gate workflow and `scripts/agent` (docs/GITHUB.md, Merging and the risk gate). A PR is HIGH risk if a changed file matches high.paths, a path under keywordScope has a high.keywords segment, a migration changes an existing file or has destructive SQL, a contract has a breaking change, or it has a high.labels label: it merges only with human:merge-ok or a human merge. MEDIUM risk (medium.paths, medium.keywords, new additive migrations, additive contract changes) merges after an approving review by a different agent session than the author's. Everything else is LOW risk and merges after any approving agent review. Pull requests opened by a dependencyBots account (dependency updates) need no agent review: low and medium risk ones pass once CI passes; high risk ones still need a human. autoMerge: scripts/agent pr turns on auto-merge, but only once the default branch requires every check in requiredChecks. Changes to this file are themselves high risk.",
+  "$comment": "Read by the risk-gate workflow and `scripts/agent` (docs/GITHUB.md, Merging and the risk gate). A PR is HIGH risk if a changed file matches high.paths, a path under keywordScope has a high.keywords segment, a migration changes an existing file or has destructive SQL, a contract has a breaking change, or it has a high.labels label: it merges only with human:merge-ok or a human merge. MEDIUM risk (medium.paths, medium.keywords, new additive migrations, additive contract changes) merges after an approving review by a different agent session than the author's. Everything else is LOW risk and merges after any approving agent review. Pull requests opened by a dependencyBots account (dependency updates) need no agent review: low and medium risk ones pass once CI passes; high risk ones still need a human. autoMerge: scripts/agent pr turns on auto-merge, but only once the default branch requires every check in requiredChecks. While the express lane (express) is on for a milestone, that milestone's high-risk PRs outside its protectedPaths and other blockers merge after independent approvals by several agent sessions. Changes to this file are themselves high risk, and never go through the express lane.",
   "high": {
     "paths": [
       "infra/**",
@@ -54,6 +54,22 @@
     "staleClaimHours": 24,
     "maxFixRounds": 3,
     "notify": ""
+  },
+  "express": {
+    "$comment": "The express lane (docs/GITHUB.md, Express lane). Off while milestone is empty. When it names a milestone (its exact title) and expires (YYYY-MM-DD, inclusive, UTC) hasn't passed, a HIGH risk PR whose issue is in that milestone passes the risk gate once `reviewers` different agent sessions approve its head commit independently (not the author, with a \"Scope and risk\" section), and none of them requests changes. protectedPaths, high keywords, changed or destructive migrations, breaking contract changes and high labels still need the owner. Only the owner turns it on: this file is high risk and protected.",
+    "milestone": "",
+    "expires": "",
+    "reviewers": 2,
+    "protectedPaths": [
+      ".github/**",
+      ".claude/**",
+      ".codex/**",
+      "scripts/**",
+      "tools/**",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/GITHUB.md"
+    ]
   },
   "approval": {
     "$comment": "Approved documents approve scope: while every file in documents has Status Approved, scripts/agent approves a task that uses only approved features of one journey, in the milestone ROADMAP.md gives that journey, passes the definition-of-ready check and whose journey plan has no open questions. Platform work and anything else still needs scripts/agent approve-journey.",

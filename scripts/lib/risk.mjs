@@ -149,3 +149,66 @@ export function independentReview(prBody, reviewBody) {
   if (!/^\s*(#+\s*)?Scope and risk\b/im.test(reviewBody)) return { ok: false, why: 'the review has no "Scope and risk" section' };
   return { ok: true, why: `reviewed by ${reviewer}${author ? `, written by ${author}` : ''}` };
 }
+
+// ---------- express lane (docs/GITHUB.md, Express lane) ----------
+// While .github/risk-rules.json `express` names a milestone and hasn't expired, high-risk
+// PRs of that milestone merge after `express.reviewers` independent agent approvals instead
+// of the owner's merge, unless something in expressBlockers keeps them for the owner.
+
+/** Whether the express lane is on for a PR of `milestone` (its issue's milestone title). */
+export function expressActive(rules, milestone, now = new Date()) {
+  const e = rules.express ?? {};
+  if (!e.milestone) return { on: false, why: 'the express lane is off' };
+  if (!e.expires || Number.isNaN(Date.parse(e.expires))) return { on: false, why: 'the express lane has no valid expiry date' };
+  if (now.getTime() > Date.parse(`${e.expires}T23:59:59Z`)) return { on: false, why: `the express lane expired on ${e.expires}` };
+  if (!milestone || milestone !== e.milestone) return { on: false, why: `the express lane is for ${e.milestone}, not ${milestone || 'a PR without a milestone'}` };
+  return { on: true, why: `express lane for ${e.milestone} until ${e.expires}` };
+}
+
+/**
+ * High-risk reasons the express lane never downgrades: the guard rails themselves
+ * (express.protectedPaths), sensitive keywords, changed or destructive migrations, breaking
+ * contract changes and high-risk labels. Same inputs as classify().
+ */
+export function expressBlockers(files, labels, rules, extra = {}) {
+  const out = [];
+  for (const f of files) {
+    if (matchesAny(f, rules.contractFiles)) continue;
+    if (matchesAny(f, rules.migrationFiles)) {
+      const r = classify([f], [], rules, { migrations: extra.migrations });
+      if (r.level === 'high') out.push(...r.reasons);
+      continue;
+    }
+    const p = matchesAny(f, rules.express?.protectedPaths);
+    if (p) { out.push(`${f} (guard rail: ${p})`); continue; }
+    const k = matchesAny(f, rules.keywordScope) && keyword(f, rules.high?.keywords);
+    if (k) out.push(`${f} (sensitive area: ${k})`);
+  }
+  for (const c of extra.breakingContracts ?? []) out.push(`${c} (breaking API contract change)`);
+  for (const l of labels) {
+    if ((rules.high?.labels ?? []).some((p) => labelMatches(l, p))) out.push(`label ${l}`);
+  }
+  return out;
+}
+
+/**
+ * The express-lane tally of a head commit's reviews: each reviewer's latest verdict counts,
+ * approvals only when independent (independentReview). reviews: [{ body }] in order.
+ */
+export function expressTally(prBody, reviews) {
+  const latest = new Map();
+  for (const r of reviews) {
+    const name = (r.body ?? '').match(REVIEWER_MARK)?.[1]?.toLowerCase();
+    const verdict = (r.body ?? '').match(/^\s*Verdict:\s*(Approve|Request changes|Comment only)\b/im)?.[1];
+    if (name && verdict) latest.set(name, { verdict, body: r.body });
+  }
+  const approvers = [], changes = [], notes = [];
+  for (const [name, { verdict, body }] of latest) {
+    if (verdict === 'Request changes') changes.push(name);
+    else if (verdict === 'Approve') {
+      const ind = independentReview(prBody, body);
+      if (ind.ok) approvers.push(name); else notes.push(ind.why);
+    }
+  }
+  return { approvers, changes, notes };
+}
