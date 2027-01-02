@@ -631,7 +631,7 @@
     {
       "path": "starpath logs",
       "usage": "starpath logs <service> [flags]",
-      "short": "Show a service's structured logs (postgres, redis or pipeline)",
+      "short": "Show a service's structured logs (postgres, redis, gateway, mcp or pipeline)",
       "long": "Show a service's logs. The pipeline's JSON log lines are kept in logs/pipeline.log in the\ndeployment folder, since its jobs' containers are removed when they finish.\n--since takes a duration (10m) or a timestamp (2026-12-11T09:30:00Z). With --json (not with\n--follow) the lines are one document; JSON lines are kept as objects.",
       "flags": [
         {

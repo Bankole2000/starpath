@@ -19,7 +19,7 @@ Available Commands:
   down        Stop the deployment; its data is kept unless --volumes is given and confirmed
   help        Help about any command
   init        Create a deployment: starpath.yaml, the Compose bundle and generated secrets
-  logs        Show a service's structured logs (postgres, redis or pipeline)
+  logs        Show a service's structured logs (postgres, redis, gateway, mcp or pipeline)
   mcp         Connect MCP clients (coding agents) to Starpath
   profile     Manage the remote deployments the CLI talks to through their gateways
   status      Show each service's state, health, version and checks; exit 4 when anything is unhealthy
