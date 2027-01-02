@@ -155,7 +155,9 @@ func TestApplicationsAgentsAndCredentials(t *testing.T) {
 	if err := id.pool.QueryRow(id.ctx, "SELECT secret_hash FROM credentials WHERE id = $1", cred.Credential.ID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(hash, "$argon2id$") || strings.Contains(hash, cred.Secret[strings.LastIndex(cred.Secret, "_")+1:]) {
+	// The secret is the credential's last 43 characters (sp_app_<id>_<secret>); it is
+	// base64url, so it may hold "_" itself.
+	if secret := cred.Secret[len(cred.Secret)-43:]; !strings.HasPrefix(hash, "$argon2id$") || strings.Contains(hash, secret) {
 		t.Errorf("stored %q", hash)
 	}
 
