@@ -412,7 +412,7 @@ func newLogsCmd(app *App) *cobra.Command {
 	var tail int
 	cmd := &cobra.Command{
 		Use:   "logs <service>",
-		Short: "Show a service's structured logs (postgres, redis or pipeline)",
+		Short: "Show a service's structured logs (postgres, redis, gateway, mcp or pipeline)",
 		Long: "Show a service's logs. The pipeline's JSON log lines are kept in logs/pipeline.log in the\n" +
 			"deployment folder, since its jobs' containers are removed when they finish.\n" +
 			"--since takes a duration (10m) or a timestamp (2026-12-11T09:30:00Z). With --json (not with\n" +

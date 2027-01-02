@@ -39,4 +39,5 @@ All notable changes to this app are recorded here. Format based on [Keep a Chang
 - `starpath docs --json` lists the gateway error codes added for M2 (`AUTH_UNAUTHENTICATED`, `AUTH_FORBIDDEN`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `RATE_LIMITED`, `DEPENDENCY_UNAVAILABLE`, `APPROVAL_ALREADY_DECIDED`); exit code 5 means an approval request is pending.
 - The deployment bundle `starpath init` writes includes the gateway and MCP services (off until M2's gateway is released; `COMPOSE_PROFILES=gateway` starts them), and `starpath.yaml` has a `gateway` section (port 19480, CORS origins).
 ### Fixed
+- `starpath logs --help` lists every service it accepts, gateway and mcp included.
 ### Removed
