@@ -9,11 +9,16 @@
 //   - it is medium risk AND that approving review is independent: posted by a different
 //     agent session than the author's, with a "Scope and risk" section, or
 //   - it is low or medium risk AND a dependency bot (rules.dependencyBots) opened it:
-//     dependency updates need no agent review; CI (ci-ok) still has to pass.
+//     dependency updates need no agent review; CI (ci-ok) still has to pass, or
+//   - it is high risk, the express lane is on for its issue's milestone (rules.express),
+//     nothing in it is an express blocker (guard rails, sensitive keywords, changed or
+//     destructive migrations, breaking contracts, high-risk labels), AND express.reviewers
+//     different agent sessions approve its head commit independently, with no
+//     "Request changes" from any of them.
 // New commits remove human:merge-ok and agent:reviewed, so approvals never carry over to
 // code nobody looked at.
 import { readFileSync } from 'node:fs';
-import { classify, breakingOpenApiChanges, matchesAny, independentReview } from './risk.mjs';
+import { classify, breakingOpenApiChanges, matchesAny, independentReview, expressActive, expressBlockers, expressTally } from './risk.mjs';
 
 const VERDICT = /^\s*Verdict:\s*(Approve|Request changes|Comment only)\b/im;
 
@@ -70,16 +75,29 @@ export async function run({ github, context, core, rulesPath = '.github/risk-rul
   const humanOk = labels.includes(rules.humanOkLabel);
   const bot = (rules.dependencyBots ?? []).includes(pr.user?.login) ? pr.user.login : null;
 
+  let express = null;
+  if (risk.level === 'high' && rules.express?.milestone) {
+    const milestone = await issueMilestone(github, owner, repo, pr.head.ref);
+    const active = expressActive(rules, milestone);
+    express = {
+      ...active,
+      blockers: expressBlockers([...new Set(files)], labels, rules, { breakingContracts, migrations }),
+      needed: Number(rules.express.reviewers ?? 2),
+      ...expressTally(pr.body, reviews.filter((r) => r.commit_id === head)),
+    };
+  }
+
   const lines = [
     `Risk: **${risk.level}**`,
     ...risk.reasons.slice(0, 20).map((r) => `- ${r}`),
     `Agent review of ${head.slice(0, 7)}: ${verdict ?? 'none yet'}${latest ? ` (${independent.why})` : ''}`,
     `Human approval (${rules.humanOkLabel}): ${humanOk ? 'yes' : 'no'}`,
+    ...(express ? [`Express lane: ${express.why}; ${express.blockers.length ? `not eligible (${express.blockers[0]})` : `${express.approvers.length} of ${express.needed} independent approvals`}`] : []),
   ];
   await core.summary.addRaw(lines.join('\n')).write();
   core.info(lines.join('\n'));
 
-  const result = decide({ draft: pr.draft, humanOk, risk, verdict, independent, rules, bot });
+  const result = decide({ draft: pr.draft, humanOk, risk, verdict, independent, rules, bot, express });
   core.info(`${result.state}: ${result.description}`);
   // The result is a commit status on the head commit, the "risk-gate" required check. The
   // job itself only fails on errors: a pull_request_target run belongs to the base branch.
@@ -92,11 +110,19 @@ export async function run({ github, context, core, rulesPath = '.github/risk-rul
 }
 
 /** The gate's decision, as a commit status: success, failure or pending. */
-export function decide({ draft, humanOk, risk, verdict, independent = { ok: true }, rules, bot = null }) {
+export function decide({ draft, humanOk, risk, verdict, independent = { ok: true }, rules, bot = null, express = null }) {
   if (draft) return { state: 'pending', description: 'Draft: checked again when marked ready.' };
   if (humanOk) return { state: 'success', description: `Approved by a human (${rules.humanOkLabel}).` };
   if (risk.level === 'high') {
-    return { state: 'failure', description: `High risk: needs ${rules.humanOkLabel} or a human merge. ${risk.reasons[0] ?? ''}` };
+    if (express?.on && !express.blockers.length) {
+      if (express.changes.length) return { state: 'failure', description: `Express lane: ${express.changes.join(', ')} requested changes on the head commit.` };
+      if (express.approvers.length >= express.needed) {
+        return { state: 'success', description: `Express lane (${rules.express.milestone}): approved by ${express.approvers.join(', ')}.` };
+      }
+      return { state: 'pending', description: `Express lane: ${express.approvers.length} of ${express.needed} independent agent approvals of the head commit${express.notes[0] ? ` (${express.notes[0]})` : ''}.` };
+    }
+    const why = express?.on ? ` Not eligible for the express lane: ${express.blockers[0]}.` : '';
+    return { state: 'failure', description: `High risk: needs ${rules.humanOkLabel} or a human merge.${why || ` ${risk.reasons[0] ?? ''}`}` };
   }
   if (bot) return { state: 'success', description: `Dependency update by ${bot}: no agent review needed (${risk.level} risk); merges once CI passes.` };
   if (verdict !== 'Approve') {
@@ -115,6 +141,18 @@ async function setRiskLabel({ github, owner, repo, number, labels, rules, level 
   if (!labels.includes(want)) await github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: [want] });
   for (const [l, name] of Object.entries(rules.riskLabels)) {
     if (l !== level && labels.includes(name)) await github.rest.issues.removeLabel({ owner, repo, issue_number: number, name }).catch(() => {});
+  }
+}
+
+/** The milestone title of the issue a branch belongs to (<issue>-<title>), or null. */
+async function issueMilestone(github, owner, repo, branch) {
+  const n = Number(String(branch ?? '').match(/^(\d+)-/)?.[1]);
+  if (!n) return null;
+  try {
+    const { data } = await github.rest.issues.get({ owner, repo, issue_number: n });
+    return data.milestone?.title ?? null;
+  } catch {
+    return null;
   }
 }
 

@@ -1,6 +1,7 @@
 # GitHub Management Specification
 
-Status: Draft | Owner: @Bankole2000 | Version: 0.1.1 | Last updated: 2026-12-11
+Status: Draft | Owner: @Bankole2000 | Version: 0.2 | Last updated: 2027-01-02
+<!-- review:focus "Express lane", "review-next", "fix-next" -->
 
 ## Configuration
 - Repository: Bankole2000/starpath
@@ -148,6 +149,20 @@ New commits remove `human:merge-ok` and `agent:reviewed`, so an approval never c
 
 The workflow runs on `pull_request_target`: it uses the rules and code of the default branch, so a pull request can't change what judges it, and it never checks out or runs the pull request's code (it reads changed files, migrations, contracts and reviews through the API). Changing the rules is itself high risk.
 
+### Express lane
+The owner can let one milestone's high-risk PRs merge without their merge, when agents have reviewed them thoroughly. It's off by default.
+- **Turn it on.** Set `express.milestone` in `.github/risk-rules.json` to the milestone's exact title, and `express.expires` to a date (YYYY-MM-DD, UTC, inclusive). Do it in a one-line PR, which the owner merges: the file is high risk and protected, so agents can't turn it on. Tag main first, so the milestone can be rolled back. Clear both fields, or let the date pass, to turn it off.
+- **What changes.** A high-risk PR whose issue (the `<issue>-` of its branch) is in that milestone passes the gate once `express.reviewers` (default 2) different agent sessions approve its head commit. Each approving review must be independent: not by the author's session, and with a "Scope and risk" section. Each reviewer's latest verdict counts. If any of them requests changes, the gate fails until that reviewer approves a fixed commit. The PR keeps its `risk:high` label, and the owner can still merge it or add `human:merge-ok`.
+- **What still needs the owner**, even in the express lane:
+  - the guard rails (`express.protectedPaths`: `.github/`, `.claude/`, `.codex/`, `scripts/`, `tools/`, the root AGENTS.md and CLAUDE.md, and this document);
+  - the high-risk keywords (money, secrets);
+  - a changed or destructive migration;
+  - a breaking contract change;
+  - a `review:*`, `impact:breaking` or `risk:high-override` label.
+
+  Agents can't loosen their own guard rails.
+- **Decisions.** In the express lane agents don't wait for easy-to-undo decisions (AGENTS.md, Decisions in the express lane). At the end of the milestone an agent writes a handover report in `docs/milestones/`: the merged PRs, each test case with its evidence, the decision log and anything blocked. The owner checks the milestone and closes it.
+
 ## Agent workflow
 Agents use `scripts/agent` (`node scripts/agent.mjs`; see the README Commands) instead of editing issue fields by hand:
 - `next`: the next tasks, which are Todo, approved and unchanged since, AI Ready, unassigned and not blocked by an open issue; ordered by Priority, milestone, then age.
@@ -155,9 +170,9 @@ Agents use `scripts/agent` (`node scripts/agent.mjs`; see the README Commands) i
 - `work`: claims the best workable task (the next one if another agent wins it) and prints its brief: where to work, what to read, how to finish.
 - `pr`, `block`, `ask`: open the PR (In Review unless it's a draft; auto-merge once the checks are required); set Blocked with `needs:human-input` and the reason; ask the owner a question on the issue.
 - `ready`: re-runs the definition-of-ready check, sets AI Ready, approves what the approved documents cover and undoes approvals of changed issues.
-- `review-next`: takes the oldest low- or medium-risk PR without a review of its head commit that this agent didn't write, locks it (an `agent-lock/review-…` branch, so two reviewers don't take the same commit), checks it out in `.worktrees/review-…` and prints the review brief.
-- `review <pr> --body-file <file>`: posts a review in the Review output format (AGENTS.md) as a comment review (GitHub doesn't let a PR's author approve it, and agents post as the owner), adds the reviewer's name and `agent:reviewed` to re-run the risk gate, and releases the lock. It refuses a review by the PR's author.
-- `fix-next`: takes the oldest stuck PR: one that conflicts with the default branch, has a failed CI check, or whose latest agent review of the head commit says "Request changes" (drafts and PRs with `needs:human-input` are left alone). It locks the head commit (an `agent-lock/fix-…` branch), checks the PR's branch out in its worktree, sets the task In Progress and prints the fix brief. A PR gets at most `agents.maxFixRounds` rounds (`.github/risk-rules.json`, default 3); then it goes to the owner with `needs:human-input`.
+- `review-next`: takes the oldest PR that this agent didn't write, no dependency bot opened, and that still needs a review of its head commit. Low and medium risk need one review. High risk needs one advisory review for the owner, or, in the express lane, `express.reviewers` reviews by different sessions. It locks one reviewer slot (an `agent-lock/review-…` branch, with `-2`, `-3` … for further express slots, so two reviewers never take the same slot), checks the PR out in `.worktrees/review-…` and prints the review brief.
+- `review <pr> --body-file <file>`: posts a review in the Review output format (AGENTS.md) as a comment review (GitHub doesn't let a PR's author approve it, and agents post as the owner), adds the reviewer's name and `agent:reviewed` to re-run the risk gate, and releases this session's lock. It refuses a review by the PR's author.
+- `fix-next`: takes the oldest stuck PR: one that conflicts with the default branch, has a failed CI check, or whose latest agent review of the head commit says "Request changes" (drafts, PRs with `needs:human-input` and dependency bots' PRs are left alone). It locks the head commit (an `agent-lock/fix-…` branch), checks the PR's branch out in its worktree, sets the task In Progress and prints the fix brief. A PR gets at most `agents.maxFixRounds` rounds (`.github/risk-rules.json`, default 3); then it goes to the owner with `needs:human-input`.
 - `fixed <pr> --summary <text>`: pushes the fix, records the round on the PR, releases the lock and sets the task In Review. The new commit clears `agent:reviewed`, so the reviewers look again. `--handover <text>` gives the PR to the owner instead (`needs:human-input`; removing the label lets a fixer try again).
 - `apply-next`: takes the committed document reviews whose "Review status" is Open (docs/reviews/, on the default branch), on the `docs-review-apply` branch, which is the lock: one editor at a time, until its PR merges. The editor applies them (AGENTS.md, "Applying doc reviews") and opens a PR with `scripts/agent pr`; document changes are high risk, so the owner merges it.
 - `cleanup [--stale <hours>]`: removes worktrees and locks of merged or closed work, then catches work whose session died: it releases locks older than `agents.staleClaimHours` (default 24) and blocks In Progress tasks with no commits for that long, saying how to continue or release them.

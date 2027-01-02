@@ -89,8 +89,16 @@ Validation
 ```
 
 - Blocking means the PR must not merge as is: an unmet acceptance criterion, a bug, a security or data risk, missing required tests, or unapproved scope. Everything else is non-blocking.
-- An agent reviewer never approves through GitHub (`gh pr review --approve`); it writes its verdict in a comment review. "Verdict: Approve" lets a low-risk PR merge through the risk gate, so give it only when every criterion has evidence and nothing is blocking. Review from a separate session from the one that wrote the code, with its own `AGENT_NAME`; never review your own work (the gate requires a different session for medium risk, and `review` refuses the author). Medium-risk reviews say in "Scope and risk" why each sensitive change is safe. High-risk PRs always need a human.
+- An agent reviewer never approves through GitHub (`gh pr review --approve`); it writes its verdict in a comment review. "Verdict: Approve" lets a low-risk PR merge through the risk gate, so give it only when every criterion has evidence and nothing is blocking. Review from a separate session from the one that wrote the code, with its own `AGENT_NAME`; never review your own work (the gate requires a different session for medium risk, and `review` refuses the author). Medium- and high-risk reviews say in "Scope and risk" why each sensitive change is safe. High-risk PRs need a human, except in the express lane, where several independent agent reviews stand in for the owner (docs/GITHUB.md, Express lane); review those as the last check before main and rerun the checks yourself.
 - Cite evidence for every checked criterion. Don't restate the diff.
+
+## Decisions in the express lane
+While the express lane is on for your task's milestone (docs/GITHUB.md, Express lane), don't wait for the owner on a decision that is easy to undo, such as a default value, a name or where a file goes:
+1. Choose the option you'd recommend.
+2. List it in the PR's "Please look at".
+3. Add it, with the PR number, to the decision log of the milestone's handover report.
+
+Still stop and ask for what the stop conditions below name (a contradictory specification) and for security, privacy, money or legal questions. Block only that task, with `scripts/agent block`, and move on to others.
 
 ## Stop conditions
 - If the same check still fails after 3 genuine fix attempts, stop, set Blocked and report what you tried.

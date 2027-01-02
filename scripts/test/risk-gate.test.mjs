@@ -2,23 +2,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { run } from '../lib/risk-gate.mjs';
 
-const rulesPath = fileURLToPath(new URL('../../.github/risk-rules.json', import.meta.url));
+const RULES_PATH = fileURLToPath(new URL('../../.github/risk-rules.json', import.meta.url));
 const HEAD = 'a'.repeat(40);
 
-function fakeGitHub({ files, labels = [], reviews = [], draft = false, contents = {}, body = '', user = { login: 'owner' } }) {
+function fakeGitHub({ files, labels = [], reviews = [], draft = false, contents = {}, body = '', user = { login: 'owner' }, ref = '7-some-task', milestone = null }) {
   const state = { labels: [...labels], statuses: [], removed: [], added: [] };
   const api = {
     rest: {
       pulls: {
-        get: async () => ({ data: { number: 5, draft, body, user, head: { sha: HEAD }, base: { sha: 'b'.repeat(40) }, labels: state.labels.map((name) => ({ name })) } }),
+        get: async () => ({ data: { number: 5, draft, body, user, head: { sha: HEAD, ref }, base: { sha: 'b'.repeat(40) }, labels: state.labels.map((name) => ({ name })) } }),
         listFiles: 'listFiles',
         listReviews: 'listReviews',
       },
       issues: {
         addLabels: async ({ labels: l }) => { state.added.push(...l); state.labels.push(...l); },
         removeLabel: async ({ name }) => { state.removed.push(name); state.labels = state.labels.filter((x) => x !== name); },
+        get: async ({ issue_number }) => ({ data: { number: issue_number, milestone: milestone ? { title: milestone } : null } }),
       },
       repos: {
         createCommitStatus: async (s) => { state.statuses.push(s); },
@@ -37,6 +41,13 @@ function fakeGitHub({ files, labels = [], reviews = [], draft = false, contents 
 
 async function gate(opts, action = 'opened') {
   const { api, state } = fakeGitHub(opts);
+  let rulesPath = RULES_PATH;
+  if (opts.express) {
+    const rules = JSON.parse(readFileSync(RULES_PATH, 'utf8'));
+    rules.express = { ...rules.express, ...opts.express };
+    rulesPath = join(mkdtempSync(join(tmpdir(), 'gate-')), 'rules.json');
+    writeFileSync(rulesPath, JSON.stringify(rules));
+  }
   const logs = [];
   const core = { info: (m) => logs.push(m), notice: () => {}, summary: { addRaw() { return this; }, write: async () => {} } };
   const context = { repo: { owner: 'o', repo: 'r' }, payload: { action, pull_request: { number: 5 } }, serverUrl: 'https://github.com', runId: 1 };
@@ -129,4 +140,77 @@ test('dependency bot PRs pass without an agent review unless they are high risk'
   assert.equal((await gate({ files: ['.github/workflows/ci.yml'], user: bot })).status.state, 'failure');
   // Anyone else still needs the review.
   assert.equal((await gate({ files: ['apps/cli/go.sum'], user: { login: 'someone' } })).status.state, 'pending');
+});
+
+// ---------- express lane ----------
+const M3 = 'M3 - Routing engine';
+const ON = { milestone: M3, expires: '2999-12-31' };
+const PR_BODY = 'Closes #7\n<!-- agent:author worker-1 -->';
+const approve = (name) => review(independent(name));
+const exp = (o) => gate({ body: PR_BODY, milestone: M3, express: ON, ...o });
+
+test('express lane: a high-risk PR of the milestone merges after two independent approvals', async () => {
+  const files = ['infra/compose/compose.yaml', 'docs/TESTING.md', 'apps/cli/AGENTS.md'];
+  const none = await exp({ files });
+  assert.equal(none.status.state, 'pending');
+  assert.match(none.status.description, /0 of 2/);
+  assert.equal((await exp({ files, reviews: [approve('reviewer-1')] })).status.state, 'pending');
+  // The same reviewer twice counts once; the author never counts.
+  assert.equal((await exp({ files, reviews: [approve('reviewer-1'), approve('reviewer-1')] })).status.state, 'pending');
+  assert.equal((await exp({ files, reviews: [approve('reviewer-1'), approve('worker-1')] })).status.state, 'pending');
+  const ok = await exp({ files, reviews: [approve('reviewer-1'), approve('reviewer-2')] });
+  assert.equal(ok.status.state, 'success');
+  assert.match(ok.status.description, /Express lane/);
+  assert.deepEqual(ok.state.added, ['risk:high'], 'the PR stays labelled high risk');
+  // Approvals of an older commit don't count.
+  assert.equal((await exp({ files, reviews: [review(independent('reviewer-1'), 'c'.repeat(40)), approve('reviewer-2')] })).status.state, 'pending');
+  // express.reviewers sets the number.
+  assert.equal((await exp({ files, express: { ...ON, reviewers: 1 }, reviews: [approve('reviewer-1')] })).status.state, 'success');
+});
+
+test('express lane: any reviewer requesting changes fails it, until that reviewer approves', async () => {
+  const files = ['infra/compose/compose.yaml'];
+  const changes = review('Verdict: Request changes\n\n<!-- agent:reviewer reviewer-3 -->');
+  const r = await exp({ files, reviews: [approve('reviewer-1'), approve('reviewer-2'), changes] });
+  assert.equal(r.status.state, 'failure');
+  assert.match(r.status.description, /reviewer-3 requested changes/);
+  assert.equal((await exp({ files, reviews: [changes, approve('reviewer-3'), approve('reviewer-1')] })).status.state, 'success');
+});
+
+test('express lane: off, expired or another milestone behaves as before', async () => {
+  const files = ['infra/compose/compose.yaml'];
+  const reviews = [approve('reviewer-1'), approve('reviewer-2')];
+  for (const o of [{ express: { milestone: '' } }, { express: { ...ON, expires: '2020-01-01' } }, { express: { ...ON, expires: '' } },
+    { milestone: 'M4 - Maps and visual tiles' }, { milestone: null }, { ref: 'docs-review-apply' }]) {
+    const r = await exp({ files, reviews, ...o });
+    assert.equal(r.status.state, 'failure', JSON.stringify(o));
+    assert.match(r.status.description, /human:merge-ok/);
+  }
+  assert.equal((await exp({ files, labels: ['human:merge-ok'] })).status.state, 'success', 'the owner can still merge');
+});
+
+test('express lane: guard rails, secrets, migrations, breaking contracts and labels still need the owner', async () => {
+  const reviews = [approve('reviewer-1'), approve('reviewer-2')];
+  const f = 'packages/api-contract/openapi.json';
+  const contract = { [`${'b'.repeat(40)}:${f}`]: { paths: { '/v1/me': { get: {} } } }, [`${HEAD}:${f}`]: { paths: {} } };
+  const mig = 'apps/api/migrations/20261128000000_x.sql';
+  for (const o of [
+    { files: ['.github/workflows/ci.yml'] }, { files: ['scripts/agent.mjs'] }, { files: ['.claude/settings.json'] },
+    { files: ['AGENTS.md'] }, { files: ['docs/GITHUB.md'] }, { files: ['tools/review.mjs'] },
+    { files: ['apps/gateway/internal/secrets/file.go'] },
+    { files: [{ filename: mig, status: 'modified' }] },
+    { files: [{ filename: mig, status: 'added' }], contents: { [`${HEAD}:${mig}`]: 'DROP TABLE x;' } },
+    { files: [f], contents: contract },
+    { files: ['infra/compose/compose.yaml'], labels: ['review:security'] },
+    { files: ['infra/compose/compose.yaml', '.github/risk-rules.json'] },
+  ]) {
+    const r = await exp({ reviews, ...o });
+    assert.equal(r.status.state, 'failure', JSON.stringify(o));
+    assert.match(r.status.description, /Not eligible for the express lane/, JSON.stringify(o));
+  }
+});
+
+test('express lane: low and medium risk PRs are unchanged', async () => {
+  assert.equal((await exp({ files: ['apps/api/src/a.rs'], reviews: [review('Verdict: Approve')] })).status.state, 'success');
+  assert.equal((await exp({ files: ['packages/core/x.go'], reviews: [review('Verdict: Approve')] })).status.state, 'pending');
 });

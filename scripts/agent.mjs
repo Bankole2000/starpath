@@ -53,7 +53,7 @@ import {
   PLATFORM, specIndex, lintTask, journeyOf, approvalHash, branchName, compareTasks, milestoneKey,
   sections, docsApproval, roadmapMilestones, planWaves, uncoveredFeatures, parseProjectLine,
 } from './lib/ready.mjs';
-import { classify, breakingOpenApiChanges, matchesAny, AUTHOR_MARK, REVIEWER_MARK } from './lib/risk.mjs';
+import { classify, breakingOpenApiChanges, matchesAny, AUTHOR_MARK, REVIEWER_MARK, expressActive } from './lib/risk.mjs';
 import { claimBranch, releaseBranch, git, worktreePath, worktrees, mainRoot, takeLock, remoteBranchAges, branchAgeHours } from './lib/claim.mjs';
 import { stuckReason, fixRounds, agentSettings } from './lib/stuck.mjs';
 
@@ -409,46 +409,100 @@ function takeTask(opts = {}) {
 const myName = () => claimant();
 const labelsOf = (p) => p.labels.map((l) => l.name ?? l);
 
-/** Open PRs that need an agent review, that this session didn't write and that no bot opened. */
-function reviewCandidates() {
-  const prs = gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,isDraft,labels,headRefName,headRefOid,body,author'], { json: true });
-  const want = [RULES.riskLabels?.low, RULES.riskLabels?.medium].filter(Boolean);
-  return prs.filter((p) => !p.isDraft
-    && !p.author?.is_bot // dependency updates need no agent review (risk-gate.mjs)
-    && labelsOf(p).some((l) => want.includes(l))
-    && !labelsOf(p).includes(RULES.agentReviewLabel)
-    && (p.body ?? '').match(AUTHOR_MARK)?.[1]?.toLowerCase() !== myName().toLowerCase())
-    .sort((a, b) => a.number - b.number);
+const isBot = (p) => Boolean(p.author?.is_bot) || (RULES.dependencyBots ?? []).includes(p.author?.login);
+
+/** Names of the agent sessions that reviewed a PR's head commit (their "Verdict:" reviews). */
+function headReviewers(number, headOid) {
+  const { reviews } = gh(['pr', 'view', String(number), '--json', 'reviews'], { json: true });
+  return new Set((reviews ?? [])
+    .filter((r) => (r.commit?.oid ?? headOid) === headOid && VERDICT_FIRST_LINE.test(String(r.body ?? '').replace(/\r/g, '').split('\n').find((l) => l.trim()) ?? ''))
+    .map((r) => String(r.body).match(REVIEWER_MARK)?.[1]?.toLowerCase()).filter(Boolean));
 }
 
-const lockBranch = (pr) => `agent-lock/review-${pr.number}-${pr.headRefOid.slice(0, 7)}`;
+/** Whether the express lane is on for a PR, from its branch's issue milestone. */
+function expressFor(pr) {
+  if (!RULES.express?.milestone) return { on: false };
+  const n = issueOfBranch(pr.headRefName);
+  let milestone = null;
+  if (n) { try { milestone = getIssue(n).milestone?.title ?? null; } catch { /* no issue: not express */ } }
+  return expressActive(RULES, milestone);
+}
+
+/**
+ * Open PRs that need an agent review, that this session didn't write and that no bot opened.
+ * Low and medium risk: one review of the head commit (agent:reviewed). High risk: a review
+ * is advisory for the owner, or, in the express lane, express.reviewers reviews by different
+ * sessions; each entry says how many reviewers its head commit needs (slots).
+ */
+function reviewCandidates() {
+  const prs = gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,isDraft,labels,headRefName,headRefOid,body,author'], { json: true });
+  const { low, medium, high } = RULES.riskLabels ?? {};
+  const out = [];
+  for (const p of prs) {
+    if (p.isDraft || isBot(p)) continue; // dependency updates need no agent review (risk-gate.mjs)
+    if ((p.body ?? '').match(AUTHOR_MARK)?.[1]?.toLowerCase() === myName().toLowerCase()) continue;
+    const labels = labelsOf(p);
+    if (labels.includes(high)) {
+      const express = expressFor(p);
+      const slots = express.on ? Number(RULES.express.reviewers ?? 2) : 1;
+      const done = headReviewers(p.number, p.headRefOid);
+      if (done.has(myName().toLowerCase()) || done.size >= slots) continue;
+      out.push({ ...p, slots, express: express.on });
+    } else if ([low, medium].some((l) => l && labels.includes(l)) && !labels.includes(RULES.agentReviewLabel)) {
+      out.push({ ...p, slots: 1, express: false });
+    }
+  }
+  return out.sort((a, b) => a.number - b.number);
+}
+
+// One lock per reviewer slot of a head commit: slot 1 is the plain name, further slots (express
+// lane) add -2, -3, … so several sessions review the same commit, never the same slot.
+const lockBranch = (pr, slot = 1) => `agent-lock/review-${pr.number}-${pr.headRefOid.slice(0, 7)}${slot > 1 ? `-${slot}` : ''}`;
 const releaseLock = (lock) => { try { git(['push', '--quiet', 'origin', `:refs/heads/${lock}`], { cwd: ROOT }); } catch { /* already gone */ } };
 
-/** Takes a review: a lock branch on the remote (one reviewer per head commit) and a worktree. */
+/** Releases the review locks of a head commit that this session holds (the lock commit names it). */
+function releaseMyReviewLocks(pr, max = Number(RULES.express?.reviewers ?? 2)) {
+  for (let slot = 1; slot <= Math.max(1, max); slot++) {
+    const lock = lockBranch(pr, slot);
+    try {
+      git(['fetch', '--quiet', 'origin', `+refs/heads/${lock}:refs/remotes/origin/${lock}`], { cwd: ROOT });
+      const subject = git(['log', '-1', '--format=%s', `refs/remotes/origin/${lock}`], { cwd: ROOT });
+      if (subject.includes(`(${claimant()},`)) releaseLock(lock);
+    } catch { /* no such lock */ }
+  }
+}
+
+/** Takes a review: a lock branch on the remote (one reviewer per head commit and slot) and a worktree. */
 function takeReview() {
   for (const pr of reviewCandidates()) {
-    const lock = lockBranch(pr);
     git(['fetch', '--quiet', 'origin', `pull/${pr.number}/head`], { cwd: ROOT });
-    if (!takeLock({ cwd: ROOT, ref: lock, onto: pr.headRefOid, claimant: claimant() })) continue; // another reviewer has it
+    let lock = null;
+    for (let slot = 1; slot <= pr.slots && !lock; slot++) {
+      const ref = lockBranch(pr, slot);
+      if (takeLock({ cwd: ROOT, ref, onto: pr.headRefOid, claimant: claimant() })) lock = ref; // else another reviewer has it
+    }
+    if (!lock) continue;
     const path = worktreePath(ROOT, `review-${pr.number}-${pr.headRefOid.slice(0, 7)}`);
     if (!existsSync(path)) git(['worktree', 'add', '--detach', path, pr.headRefOid], { cwd: ROOT });
     const level = labelsOf(pr).find((l) => l.startsWith('risk:'))?.slice(5) ?? 'low';
-    return { pr, path, lock, level };
+    return { pr, path, lock, level, express: pr.express };
   }
   return null;
 }
 
-function reviewBrief({ pr, path, level }, name) {
+function reviewBrief({ pr, path, level, express }, name) {
   return `You are ${name}, a review agent for this repository. Follow AGENTS.md (Review output).
 
 Review pull request #${pr.number}: ${pr.title} (risk: ${level}). This folder (${path}) is a detached checkout of its head commit ${pr.headRefOid.slice(0, 7)}. Don't commit or push here: you are reviewing, not fixing.
 
 1. Read the PR description and the issue it links; check every acceptance criterion against the code and its tests.
 2. Run the checks in the README Commands for every app the PR changes.
-3. Write the review in the Review output format: the "Verdict:" line first, evidence for each criterion, findings, and a "Scope and risk" section${level === 'medium' ? ' (required for medium risk: say why each sensitive change is safe)' : ''}.
+3. Write the review in the Review output format: the "Verdict:" line first, evidence for each criterion, findings, and a "Scope and risk" section${level === 'low' ? '' : ' (required: say why each sensitive change is safe)'}.
 4. Post it: scripts/agent review ${pr.number} --body-file <file>
 
-Approve only when every criterion has evidence and nothing is blocking. You didn't write this code; judge it on its own.
+Approve only when every criterion has evidence and nothing is blocking. You didn't write this code; judge it on its own.${level !== 'high' ? '' : express
+    ? `\n\nThis is a high-risk PR in the express lane (docs/GITHUB.md, Express lane): it merges once ${RULES.express.reviewers ?? 2} different agent sessions approve this commit, without the owner. Review it as the last check before main: rerun the checks yourself rather than relying on CI, and request changes on anything you can't verify.`
+    : '\n\nThis is a high-risk PR: the owner decides the merge. Your review is advice for the owner, so say plainly what you checked and what you could not.'}
 `;
 }
 
@@ -456,14 +510,14 @@ Approve only when every criterion has evidence and nothing is blocking. You didn
 const prComment = (n, body) => gh(['pr', 'comment', String(n), '--body-file', '-'], { input: body });
 const issueOfBranch = (branch) => Number(String(branch).match(/^(\d+)-/)?.[1]) || null;
 const fixLock = (pr) => `agent-lock/fix-${pr.number}-${pr.headRefOid.slice(0, 7)}`;
-const PR_FIELDS = 'number,title,isDraft,labels,headRefName,headRefOid,body,mergeable,statusCheckRollup,url';
+const PR_FIELDS = 'number,title,isDraft,labels,headRefName,headRefOid,body,mergeable,statusCheckRollup,url,author';
 
-/** Open PRs that are stuck (conflict, failed CI, changes requested), oldest first. */
+/** Open PRs that are stuck (conflict, failed CI, changes requested), oldest first; dependency bots' PRs are left to the owner. */
 function stuckPrs() {
   const prs = gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', PR_FIELDS], { json: true });
   const out = [];
   for (const p of prs) {
-    if (p.isDraft || labelsOf(p).includes(HUMAN_LABEL)) continue;
+    if (p.isDraft || isBot(p) || labelsOf(p).includes(HUMAN_LABEL)) continue;
     // Reviews only matter while the PR carries agent:reviewed (new commits remove it).
     const reviews = labelsOf(p).includes(RULES.agentReviewLabel)
       ? gh(['pr', 'view', String(p.number), '--json', 'reviews'], { json: true }).reviews : [];
@@ -930,7 +984,7 @@ const commandsTable = {
     // Adding the label (with a person's token) re-runs the risk gate from the default branch.
     if (labelsOf(info).includes(label)) gh(['pr', 'edit', String(pr), '--remove-label', label]);
     gh(['pr', 'edit', String(pr), '--add-label', label]);
-    releaseLock(lockBranch({ number: pr, headRefOid: info.headRefOid }));
+    releaseMyReviewLocks({ number: pr, headRefOid: info.headRefOid });
     console.log(`Review posted on #${pr}; the risk gate runs again.`);
   },
 
@@ -959,7 +1013,7 @@ const commandsTable = {
   cleanup(_, opts) {
     const main = mainRoot(ROOT);
     let removed = 0;
-    const prs = gh(['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,state,headRefName,labels'], { json: true });
+    const prs = gh(['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,state,headRefName,headRefOid,labels'], { json: true });
     for (const w of worktrees(main)) {
       if (!w.path.replace(/\\/g, '/').includes('/.worktrees/')) continue;
       const review = w.path.match(/review-(\d+)-/);
@@ -976,10 +1030,14 @@ const commandsTable = {
     const locks = git(['ls-remote', '--heads', 'origin', 'agent-lock/*'], { cwd: main }).split('\n').filter(Boolean);
     for (const l of locks) {
       const ref = l.split('\t')[1];
-      const m = ref.match(/(review|fix)-(\d+)-/);
+      const m = ref.match(/(review|fix)-(\d+)-([0-9a-f]{7})/);
       const pr = m && prs.find((p) => p.number === Number(m[2]));
-      // A review lock is done once the review is posted; a fix lock once the PR closes (or it goes stale, below).
-      if (!pr || pr.state !== 'OPEN' || (m[1] === 'review' && labelsOf(pr).includes(RULES.agentReviewLabel))) {
+      // A review lock is done once the review is posted or the PR has moved on to a new commit; a
+      // high-risk PR's further express slots stay until their reviews are posted (or go stale,
+      // below). A fix lock is done once the PR closes.
+      const reviewDone = m?.[1] === 'review' && pr && (!pr.headRefOid?.startsWith(m[3])
+        || (labelsOf(pr).includes(RULES.agentReviewLabel) && !labelsOf(pr).includes(RULES.riskLabels?.high)));
+      if (!pr || pr.state !== 'OPEN' || reviewDone) {
         git(['push', '--quiet', 'origin', `:${ref}`], { cwd: main });
         console.log(`released ${ref.replace('refs/heads/', '')}`);
       }
@@ -1278,8 +1336,8 @@ function afterSession(role, job, name, ended) {
       commandsTable.block([job.issue.number], { reason: `The agent session (${name}) ${ended} without a PR or a reason. The branch ${job.branch} has its work so far.` });
     }
   } else if (role === 'review') {
-    const labels = gh(['pr', 'view', String(job.pr.number), '--json', 'labels'], { json: true }).labels.map((l) => l.name);
-    if (!labels.includes(RULES.agentReviewLabel)) {
+    // A review counts if this session posted one on the head commit it took.
+    if (!headReviewers(job.pr.number, job.pr.headRefOid).has(name.toLowerCase())) {
       releaseLock(job.lock);
       console.log(`[${name}] no review was posted on PR #${job.pr.number} (the session ${ended}); released it for another reviewer.`);
     }
