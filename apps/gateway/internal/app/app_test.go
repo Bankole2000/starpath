@@ -250,7 +250,9 @@ func TestNoSecretReachesTheLogs(t *testing.T) {
 	if !strings.Contains(logs, `"route":"/v1/whoami"`) || !strings.Contains(logs, "shutting down") {
 		t.Fatalf("the logs lack the requests or the shutdown:\n%s", logs)
 	}
-	secretOf := func(cred string) string { return cred[strings.LastIndex(cred, "_")+1:] }
+	// A credential is sp_<kind>_<8-character id>_<43-character secret>; the secret is
+	// base64url, so it may hold "_" itself.
+	secretOf := func(cred string) string { return cred[len(cred)-43:] }
 	for _, secret := range []string{g.operator, secretOf(g.operator), cred.Secret, secretOf(cred.Secret), "Bearer", "Authorization"} {
 		if strings.Contains(logs, secret) {
 			t.Errorf("the logs hold %q", secret)
